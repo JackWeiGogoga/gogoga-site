@@ -1,0 +1,136 @@
+---
+import "@fontsource-variable/inter/index.css";
+import "../styles/global.css";
+import Icon from "../components/Icon.astro";
+import { type Lang, strings, href, GITHUB, AFDIAN, SITE, generatedAt, date } from "../lib/site";
+
+interface Props {
+  lang: Lang;
+  title?: string;
+  description?: string;
+  /** Path of this page without the language prefix, e.g. "/download/". */
+  path: string;
+  section?: "theme" | "plugins" | "download" | "install" | "faq";
+}
+const { lang, title, description, path, section } = Astro.props;
+const s = strings(lang);
+const fullTitle = title ? `${title} · gogoga` : s.siteTitle;
+const desc = description || s.siteDesc;
+const other: Lang = lang === "zh" ? "en" : "zh";
+const nav = [
+  { key: "theme", label: s.navTheme, to: "/theme/" },
+  { key: "plugins", label: s.navPlugins, to: "/plugins/" },
+  { key: "download", label: s.navDownload, to: "/download/" },
+  { key: "install", label: s.navInstall, to: "/install/" },
+  { key: "faq", label: s.navFaq, to: "/faq/" },
+] as const;
+---
+<!doctype html>
+<html lang={lang === "zh" ? "zh-CN" : "en"}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={desc} />
+    <link rel="canonical" href={SITE + href(lang, path)} />
+    <link rel="alternate" hreflang="zh-CN" href={SITE + href("zh", path)} />
+    <link rel="alternate" hreflang="en" href={SITE + href("en", path)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={desc} />
+    <meta property="og:image" content={SITE + "/img/theme/layout-light.jpg"} />
+    <meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1f1e1b" media="(prefers-color-scheme: dark)" />
+    <script is:inline>
+      try {
+        const t = localStorage.getItem("gg-theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href={href(lang, "/")}>
+          <span class="brand-mark">g</span>gogoga <small>for Obsidian</small>
+        </a>
+        <nav class="nav" id="nav" aria-label="Main">
+          {nav.map((n) => (
+            <a href={href(lang, n.to)} aria-current={section === n.key ? "page" : undefined}>{n.label}</a>
+          ))}
+        </nav>
+        <div class="header-tools">
+          <a class="icon-btn" href={href(other, path)} hreflang={other === "zh" ? "zh-CN" : "en"} title={other === "zh" ? "简体中文" : "English"}>
+            <Icon name="translate" />{other === "zh" ? "中文" : "EN"}
+          </a>
+          <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle dark mode">
+            <Icon name="moon" class="i-moon" /><Icon name="sun" class="i-sun" />
+          </button>
+          <a class="icon-btn" href={GITHUB} target="_blank" rel="noopener" aria-label="GitHub"><Icon name="github-logo" /></a>
+          <button class="icon-btn menu-btn" id="menu" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false"><Icon name="list" /></button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div>
+          <div>© {new Date().getFullYear()} gogoga · {s.footerNote}</div>
+          <div class="faint" style="margin-top:4px">{s.lastSync} {date(generatedAt)} · <a href="/api/latest.json">{s.api}</a></div>
+        </div>
+        <nav>
+          <a href={href(lang, "/theme/")}>{s.navTheme}</a>
+          <a href={href(lang, "/plugins/")}>{s.navPlugins}</a>
+          <a href={href(lang, "/download/")}>{s.navDownload}</a>
+          <a href={href(lang, "/install/")}>{s.navInstall}</a>
+          <a href={href(lang, "/faq/")}>{s.navFaq}</a>
+          <a href={GITHUB} target="_blank" rel="noopener">GitHub</a>
+          <a href={AFDIAN} target="_blank" rel="noopener">{s.support}</a>
+        </nav>
+      </div>
+    </footer>
+
+    <style is:global>
+      .i-sun { display: none; }
+      :root[data-theme="dark"] .i-sun { display: block; }
+      :root[data-theme="dark"] .i-moon { display: none; }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .i-sun { display: block; }
+        :root:not([data-theme="light"]) .i-moon { display: none; }
+      }
+    </style>
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        document.getElementById("theme-toggle").addEventListener("click", () => {
+          const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+          const next = dark ? "light" : "dark";
+          root.dataset.theme = next;
+          try { localStorage.setItem("gg-theme", next); } catch {}
+        });
+        const menu = document.getElementById("menu");
+        const nav = document.getElementById("nav");
+        menu.addEventListener("click", () => {
+          const open = nav.classList.toggle("open");
+          menu.setAttribute("aria-expanded", String(open));
+        });
+        // Copy buttons (SHA-256 etc.)
+        document.addEventListener("click", async (e) => {
+          const btn = e.target.closest("[data-copy]");
+          if (!btn) return;
+          try {
+            await navigator.clipboard.writeText(btn.dataset.copy);
+            const old = btn.dataset.label || btn.textContent;
+            btn.dataset.label = old;
+            btn.textContent = btn.dataset.done || "✓";
+            setTimeout(() => (btn.textContent = old), 1400);
+          } catch {}
+        });
+      })();
+    </script>
+  </body>
+</html>

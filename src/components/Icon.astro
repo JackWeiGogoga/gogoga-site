@@ -1,0 +1,11 @@
+---
+// Phosphor (regular) icons inlined at build time: the same set gogoga-icons uses in Obsidian.
+import fs from "node:fs";
+import { createRequire } from "node:module";
+interface Props { name: string; class?: string }
+const { name, class: cls } = Astro.props;
+const require = createRequire(import.meta.url);
+const file = require.resolve(`@phosphor-icons/core/assets/regular/${name}.svg`);
+const svg = fs.readFileSync(file, "utf8").replace("<svg ", `<svg aria-hidden="true" focusable="false"${cls ? ` class="${cls}"` : ""} `);
+---
+<Fragment set:html={svg} />

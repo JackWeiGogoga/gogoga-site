@@ -1,0 +1,25 @@
+---
+// The live theme demo (/demo/) embedded in a site page. It follows the site's light/dark switch.
+import type { Lang } from "../lib/site";
+interface Props { lang: Lang; tall?: boolean }
+const { lang, tall } = Astro.props;
+---
+<div class={`demo-frame${tall ? " is-tall" : ""}`} data-demo-frame data-lang={lang}>
+  <iframe title={lang === "zh" ? "gogoga 主题在线体验" : "gogoga theme live demo"} loading="eager"></iframe>
+</div>
+
+<script>
+  const isDark = () => {
+    const t = document.documentElement.dataset.theme;
+    return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  };
+  for (const box of document.querySelectorAll<HTMLElement>("[data-demo-frame]")) {
+    const frame = box.querySelector("iframe")!;
+    const q = new URLSearchParams({ theme: isDark() ? "dark" : "light" });
+    if (box.dataset.lang === "en") q.set("lang", "en");
+    frame.src = `/demo/?${q}`;
+    const sync = () => frame.contentWindow?.postMessage({ gogogaDemo: "mode", mode: isDark() ? "dark" : "light" }, location.origin);
+    new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
+  }
+</script>

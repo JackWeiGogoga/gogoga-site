@@ -1,0 +1,264 @@
+---
+// The live demo: an Obsidian-like workspace rendered with the released gogoga theme.css.
+// Standalone page (no site layout) so the theme's selectors only meet Obsidian's own DOM.
+import fs from "node:fs";
+import path from "node:path";
+import { loadVault } from "../../demo/vault";
+import { RENDER_ICONS } from "../../demo/markdown";
+import { icon, iconsUsedBy } from "../../demo/icons";
+import { theme, byId } from "../../lib/site";
+
+const vault = loadVault();
+const START = vault.notes.find((n) => n.path === "欢迎使用 gogoga.md")!.id;
+const themeCss = `/downloads/gogoga/${theme.version}/theme.css`;
+
+const ICON_IDS = [
+  "search", "folder-closed", "folder", "notebook", "panel-left", "panel-right", "chevron-right", "chevron-down", "chevrons-up-down",
+  "chevrons-down-up", "eye", "calendar-days", "list-tree", "folder-plus", "layers", "sort-desc", "palette", "square-pen", "star",
+  "history", "archive", "tag", "check-square", "arrow-left", "arrow-right", "book-open", "pencil", "more-horizontal", "x", "plus",
+  "help-circle", "settings", "link", "link-2", "list", "info", "calendar", "align-left", "sun", "moon", "highlighter", "download",
+  "copy", "check", "menu", "file-text", "hash",
+];
+const icons = Object.fromEntries([...new Set([...ICON_IDS, ...RENDER_ICONS])].map((id) => [id, icon(id)]));
+const svgUri = (id: string) => `url("data:image/svg+xml,${encodeURIComponent(icon(id).replace('fill="currentColor"', 'fill="black"'))}")`;
+
+// Plugins that run for real in the demo: the released main.js + styles.css, loaded through a small
+// stand-in for Obsidian's API (src/demo/obsidian-shim.ts).
+const DEMO_PLUGINS = ["gogoga-outline", "gogoga-table", "gogoga-mindmap"];
+const plugins = DEMO_PLUGINS.map((id) => {
+  const it = byId(id);
+  const url = (name: string) => it.files.find((f) => f.name === name)?.url;
+  const code = fs.readFileSync(path.join(process.cwd(), ".cache", id, it.tag, "assets", "main.js"), "utf8");
+  return { id, main: url("main.js")!, css: url("styles.css"), manifest: { id, name: it.name, version: it.version }, code };
+});
+const pluginIcons = Object.assign({}, ...plugins.map((p) => iconsUsedBy(p.code)));
+const meta = vault.notes.map(({ html, ...n }) => n);
+const data = {
+  start: START, notes: meta, root: vault.root, tags: vault.tags, icons, pluginIcons, assets: vault.assets,
+  plugins: plugins.map(({ code, ...p }) => p),
+  // Demo settings for the plugins (their data.json): show the format bar so editing a cell shows it off
+  pluginData: { "gogoga-table": { formatBar: true } },
+};
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>gogoga 主题在线体验</title>
+    <meta name="description" content="在浏览器里直接体验 gogoga Obsidian 主题：浅色深色、荧光笔记、三栏布局。" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/demo/katex/katex.min.css" />
+    <link rel="stylesheet" href="/demo/css/obsidian.css" />
+    <link rel="stylesheet" href="/demo/css/nn.css" />
+    <link rel="stylesheet" href={themeCss} data-theme-css />
+    <link rel="stylesheet" href="/demo/css/demo.css" />
+    <style set:html={`body { --demo-external-icon: ${svgUri("external-link")}; }`}></style>
+    <script is:inline>
+      // Pick light/dark before first paint: ?theme= from the embedding page, else the system setting.
+      (function () {
+        var q = new URLSearchParams(location.search).get("theme");
+        var dark = q ? q === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.startMode = dark ? "dark" : "light";
+        // Embedded in the site (which has its own download button right above)
+        try { if (window.top !== window) document.documentElement.classList.add("is-embedded"); } catch (e) { document.documentElement.classList.add("is-embedded"); }
+      })();
+    </script>
+  </head>
+  <body class="theme-light obsidian-app show-view-header is-frameless mod-macos">
+    <div class="app-container">
+      <div class="horizontal-main-container">
+        <div class="workspace">
+          <div class="mobile-drawer-backdrop" data-action="close-drawer"></div>
+
+          <!-- left sidebar: Notebook Navigator -->
+          <div class="workspace-split mod-horizontal mod-sidedock mod-left-split" style="width: 520px;">
+            <div class="traffic-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="workspace-tabs mod-top mod-top-left-space">
+              <div class="workspace-tab-header-container">
+                <div class="workspace-tab-header-container-inner">
+                  <div class="workspace-tab-header" aria-label="搜索" data-type="search"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-icon" set:html={icons.search} /></div></div>
+                  <div class="workspace-tab-header is-active" aria-label="Notebook Navigator" data-type="notebook-navigator"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-icon" set:html={icons.notebook} /></div></div>
+                  <div class="workspace-tab-header" aria-label="文件列表" data-type="file-explorer"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-icon" set:html={icons["folder-closed"]} /></div></div>
+                </div>
+                <div class="workspace-tab-header-spacer"></div>
+                <div class="sidebar-toggle-button mod-left" aria-label="收起侧边栏"><div class="clickable-icon" data-action="toggle-left" set:html={icons["panel-left"]} /></div>
+              </div>
+              <div class="workspace-tab-container">
+                <div class="workspace-leaf">
+                  <div class="workspace-leaf-content" data-type="notebook-navigator">
+                    <div class="view-content notebook-navigator">
+                      <div class="nn-split-container nn-desktop nn-dual-pane nn-orientation-horizontal">
+                        <div class="nn-navigation-pane">
+                          <div class="nn-navigation-pane-chrome">
+                            <div class="nn-pane-header">
+                              <div class="nn-header-actions nn-header-actions--space-between">
+                                <button class="nn-icon-button" aria-label="全部折叠" data-action="collapse-nav" set:html={icons["chevrons-down-up"]} />
+                                <button class="nn-icon-button" aria-label="显示隐藏项" set:html={icons.eye} />
+                                <button class="nn-icon-button" aria-label="日历" set:html={icons["calendar-days"]} />
+                                <button class="nn-icon-button" aria-label="调整根目录顺序" set:html={icons["list-tree"]} />
+                                <button class="nn-icon-button" aria-label="新建文件夹" set:html={icons["folder-plus"]} />
+                              </div>
+                            </div>
+                            <div class="nn-shortcut-pinned">
+                              <div class="nn-navitem nn-shortcut-header-item" style="--level: 0;">
+                                <div class="nn-navitem-content">
+                                  <div class="nn-navitem-chevron"></div>
+                                  <span class="nn-navitem-icon" set:html={icons.star} />
+                                  <span class="nn-navitem-name">快捷方式</span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="nn-navigation-pane-scroller" id="nn-nav"></div>
+                        </div>
+                        <div class="nn-list-pane">
+                          <div class="nn-pane-header">
+                            <div class="nn-header-actions nn-header-actions--space-between">
+                              <span class="nn-pane-header-title"><span class="nn-pane-header-icon" id="nn-list-icon" set:html={icons["folder-closed"]} /><span class="nn-pane-header-text" id="nn-list-title">gogoga 演示</span></span>
+                              <div class="nn-header-actions">
+                                <button class="nn-icon-button" aria-label="搜索" set:html={icons.search} />
+                                <button class="nn-icon-button nn-icon-button-active" aria-label="显示子文件夹中的笔记" set:html={icons.layers} />
+                                <button class="nn-icon-button" aria-label="排序" set:html={icons["sort-desc"]} />
+                                <button class="nn-icon-button" aria-label="外观" set:html={icons.palette} />
+                                <button class="nn-icon-button" aria-label="新建笔记" set:html={icons["square-pen"]} />
+                              </div>
+                            </div>
+                          </div>
+                          <div class="nn-list-pane-scroller" id="nn-list" role="list"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="workspace-sidedock-vault-profile">
+              <div class="workspace-drawer-vault-switcher">
+                <div class="workspace-drawer-vault-switcher-icon" set:html={icons["chevrons-up-down"]} />
+                <div class="workspace-drawer-vault-name">gogoga 演示</div>
+              </div>
+              <div class="workspace-drawer-vault-actions">
+                <span class="clickable-icon" aria-label="帮助" set:html={icons["help-circle"]} />
+                <span class="clickable-icon" aria-label="设置" set:html={icons.settings} />
+              </div>
+            </div>
+          </div>
+
+          <!-- main: the note -->
+          <div class="workspace-split mod-vertical mod-root">
+            <div class="workspace-tabs mod-top mod-active">
+              <div class="workspace-tab-header-container">
+                <div class="sidebar-toggle-button mod-left mod-collapsed-only" aria-label="展开侧边栏" hidden><div class="clickable-icon" data-action="toggle-left" set:html={icons["panel-left"]} /></div>
+                <div class="workspace-tab-header-container-inner">
+                  <div class="workspace-tab-header tappable is-active mod-active" data-type="markdown">
+                    <div class="workspace-tab-header-inner">
+                      <div class="workspace-tab-header-inner-icon" set:html={icons["file-text"]} />
+                      <div class="workspace-tab-header-inner-title" id="tab-title"></div>
+                      <div class="workspace-tab-header-inner-close-button" aria-label="关闭" set:html={icons.x} />
+                    </div>
+                  </div>
+                </div>
+                <div class="workspace-tab-header-new-tab"><span class="clickable-icon" aria-label="新标签页" set:html={icons.plus} /></div>
+                <div class="workspace-tab-header-spacer"></div>
+                <div class="workspace-tab-header-tab-list"><span class="clickable-icon" set:html={icons["chevron-down"]} /></div>
+                <div class="sidebar-toggle-button mod-right mod-collapsed-only" aria-label="展开右侧边栏"><div class="clickable-icon" data-action="toggle-right" set:html={icons["panel-right"]} /></div>
+              </div>
+              <div class="workspace-tab-container">
+                <div class="workspace-leaf mod-active">
+                  <div class="workspace-leaf-content" data-type="markdown" data-mode="preview">
+                    <div class="view-header">
+                      <div class="view-header-left">
+                        <div class="view-header-nav-buttons">
+                          <button class="clickable-icon is-disabled" aria-label="返回" data-action="back" set:html={icons["arrow-left"]} />
+                          <button class="clickable-icon is-disabled" aria-label="前进" data-action="forward" set:html={icons["arrow-right"]} />
+                        </div>
+                      </div>
+                      <div class="view-header-title-container">
+                        <div class="view-header-title-parent" id="view-parent"></div>
+                        <div class="view-header-title" id="view-title"></div>
+                      </div>
+                      <div class="view-actions">
+                        <button class="clickable-icon view-action" aria-label="阅读视图" set:html={icons.pencil} />
+                        <button class="clickable-icon view-action mod-keep" aria-label="更多选项" set:html={icons["more-horizontal"]} />
+                      </div>
+                    </div>
+                    <div class="view-content">
+                      <div class="markdown-reading-view">
+                        <div class="markdown-preview-view markdown-rendered node-insert-event is-readable-line-width allow-fold-headings allow-fold-lists show-indentation-guide" id="preview">
+                          <div class="markdown-preview-sizer markdown-preview-section" id="sizer"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="demo-hint" id="demo-hint">试试切换深色、打开荧光笔记，或者点左边的笔记</div>
+            <div class="demo-dock" id="demo-dock" role="toolbar" aria-label="主题选项">
+              <div class="demo-seg">
+                <button class="demo-btn" data-mode="light" aria-pressed="true"><Fragment set:html={icons.sun} />浅色</button>
+                <button class="demo-btn" data-mode="dark" aria-pressed="false"><Fragment set:html={icons.moon} />深色</button>
+              </div>
+              <span class="sep"></span>
+              <button class="demo-btn" data-toggle="marker" aria-pressed="false" title="Style Settings → 荧光笔记"><Fragment set:html={icons.highlighter} />荧光笔记</button>
+              <button class="demo-btn hide-sm" data-toggle="gogoga-focus-mode" aria-pressed="false" title="鼠标所在的段落保持清晰，其余变淡"><Fragment set:html={icons.eye} />聚焦</button>
+              <span class="sep hide-sm"></span>
+              <div class="demo-swatches hide-sm" role="group" aria-label="强调色">
+                <button class="demo-swatch" data-accent="" aria-pressed="true" style="--swatch:#155DFF" aria-label="蓝色（默认）"></button>
+                <button class="demo-swatch" data-accent="262,83%,58%" aria-pressed="false" style="--swatch:#7c3aed" aria-label="紫色"></button>
+                <button class="demo-swatch" data-accent="152,62%,36%" aria-pressed="false" style="--swatch:#239b62" aria-label="绿色"></button>
+                <button class="demo-swatch" data-accent="24,92%,50%" aria-pressed="false" style="--swatch:#f26b0a" aria-label="橙色"></button>
+                <button class="demo-swatch" data-accent="338,78%,54%" aria-pressed="false" style="--swatch:#e3346f" aria-label="玫红"></button>
+              </div>
+              <a class="demo-get" href="/theme/" target="_top"><Fragment set:html={icons.download} />获取主题</a>
+            </div>
+            <div class="demo-notice" id="demo-notice"></div>
+          </div>
+
+          <!-- right sidebar: properties / outline -->
+          <div class="workspace-split mod-horizontal mod-sidedock mod-right-split" style="width: 300px;">
+            <div class="workspace-tabs mod-top mod-top-right-space">
+              <div class="workspace-tab-header-container">
+                <div class="workspace-tab-header-container-inner">
+                  <div class="workspace-tab-header" aria-label="反向链接" data-pane="backlinks"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-icon" set:html={icons.link} /></div></div>
+                  <div class="workspace-tab-header" aria-label="出链" data-pane="outgoing"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-icon" set:html={icons["link-2"]} /></div></div>
+                  <div class="workspace-tab-header" aria-label="所有属性" data-pane="properties"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-icon" set:html={icons.archive} /></div></div>
+                  <div class="workspace-tab-header" aria-label="大纲" data-pane="outline"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-icon" set:html={icons.list} /></div></div>
+                  <div class="workspace-tab-header is-active" aria-label="笔记属性" data-pane="properties"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-icon" set:html={icons.info} /></div></div>
+                </div>
+                <div class="workspace-tab-header-spacer"></div>
+                <div class="sidebar-toggle-button mod-right" aria-label="收起右侧边栏"><div class="clickable-icon" data-action="toggle-right" set:html={icons["panel-right"]} /></div>
+              </div>
+              <div class="workspace-tab-container">
+                <div class="workspace-leaf" data-pane-view="properties">
+                  <div class="workspace-leaf-content" data-type="file-properties"><div class="view-content" id="props"></div></div>
+                </div>
+                <div class="workspace-leaf" data-pane-view="outline" hidden>
+                  <div class="workspace-leaf-content" data-type="outline"><div class="view-content"><div class="outline-view" id="outline"></div></div></div>
+                </div>
+                <div class="workspace-leaf" data-pane-view="backlinks" hidden>
+                  <div class="workspace-leaf-content" data-type="backlink"><div class="view-content"><div class="outline-view" id="backlinks"></div></div></div>
+                </div>
+                <div class="workspace-leaf" data-pane-view="outgoing" hidden>
+                  <div class="workspace-leaf-content" data-type="outgoing-link"><div class="view-content"><div class="outline-view" id="outgoing"></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="status-bar">
+        <div class="status-bar-item plugin-backlink mod-clickable" id="sb-backlinks"></div>
+        <div class="status-bar-item plugin-properties mod-clickable" id="sb-props"></div>
+        <div class="status-bar-item plugin-editor-status" aria-label="阅读视图" set:html={icons["book-open"]} />
+        <div class="status-bar-item plugin-word-count" id="sb-words"></div>
+      </div>
+    </div>
+
+    {vault.notes.map((n) => <template id={`note-${n.id}`} set:html={n.html} />)}
+    <script id="demo-data" type="application/json" set:html={JSON.stringify(data)} />
+    <script src="../../demo/client.ts"></script>
+  </body>
+</html>

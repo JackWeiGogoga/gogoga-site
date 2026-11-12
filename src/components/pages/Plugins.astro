@@ -1,0 +1,39 @@
+---
+import Base from "../../layouts/Base.astro";
+import Icon from "../Icon.astro";
+import ItemCard from "../ItemCard.astro";
+import { type Lang, strings, href, marketPlugins, otherPlugins } from "../../lib/site";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = strings(lang);
+const zh = lang === "zh";
+const withCover = marketPlugins.filter((p) => p.cover);
+const noCover = marketPlugins.filter((p) => !p.cover);
+---
+<Base lang={lang} path="/plugins/" title={s.navPlugins} section="plugins">
+  <div class="page-head">
+    <div class="wrap">
+      <h1>{s.navPlugins}</h1>
+      <p class="tagline">{zh
+        ? "全部免费开源，界面跟随 Obsidian 的语言设置，支持简体中文和英文。插件不依赖 gogoga 主题，任何主题下都能用。"
+        : "All free and open source, with an interface in English or Simplified Chinese following Obsidian's language. None of them needs the gogoga theme."}</p>
+    </div>
+  </div>
+  <section style="padding-top:40px">
+    <div class="wrap">
+      <div class="section-head"><div><h2 style="font-size:21px">{s.pluginsSection}</h2><p>{s.pluginsSectionSub}</p></div></div>
+      <div class="grid grid-3">{withCover.map((p) => <ItemCard item={p} lang={lang} />)}</div>
+      <div class="grid grid-2" style="margin-top:18px">{noCover.map((p) => <ItemCard item={p} lang={lang} compact />)}</div>
+    </div>
+  </section>
+  <section style="padding-top:8px">
+    <div class="wrap">
+      <div class="section-head"><div><h2 style="font-size:21px">{s.moreSection}</h2><p>{s.moreSectionSub}</p></div></div>
+      <div class="grid grid-3">{otherPlugins.map((p) => <ItemCard item={p} lang={lang} compact />)}</div>
+      <p class="note" style="margin-top:28px">
+        <Icon name="palette" class="inline-icon" />
+        {zh ? <>在找主题？<a href={href(lang, "/theme/")}>gogoga 主题</a>有单独的介绍页。</> : <>Looking for the theme? The <a href={href(lang, "/theme/")}>gogoga theme</a> has its own page.</>}
+      </p>
+    </div>
+  </section>
+</Base>

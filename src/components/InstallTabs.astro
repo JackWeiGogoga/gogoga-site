@@ -1,0 +1,123 @@
+---
+import Icon from "./Icon.astro";
+import { type Item, type Lang, strings, href, size } from "../lib/site";
+interface Props { item: Item; lang: Lang }
+const { item, lang } = Astro.props;
+const s = strings(lang);
+const zh = lang === "zh";
+const isTheme = item.type === "theme";
+const repo = `JackWeiGogoga/${item.repo}`;
+const tabs = [
+  ...(item.market ? [{ key: "market", label: isTheme ? (zh ? "主题市场" : "Community themes") : s.tabMarket, icon: "storefront" }] : []),
+  { key: "zip", label: s.tabZip, icon: "package" },
+  { key: "brat", label: s.tabBrat, icon: "flask" },
+];
+const uid = `tabs-${item.id}`;
+---
+<div class="tabs" data-tabs>
+  <div class="tablist" role="tablist">
+    {tabs.map((t, i) => (
+      <button type="button" role="tab" id={`${uid}-${t.key}`} aria-controls={`${uid}-${t.key}-panel`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>
+        <Icon name={t.icon} />{t.label}
+      </button>
+    ))}
+  </div>
+
+  {item.market && (
+    <div class="tabpanel" role="tabpanel" id={`${uid}-market-panel`} aria-labelledby={`${uid}-market`}>
+      {isTheme ? (
+        zh ? (
+          <ol>
+            <li>打开 Obsidian 的 <strong>设置 → 外观</strong>。</li>
+            <li>在「主题」一栏点 <strong>管理</strong>，搜索 <code>gogoga</code>。</li>
+            <li>点 <strong>安装并使用</strong>。以后有新版本，在同一个地方点「更新」。</li>
+          </ol>
+        ) : (
+          <ol>
+            <li>Open <strong>Settings → Appearance</strong> in Obsidian.</li>
+            <li>Next to Themes, click <strong>Manage</strong> and search for <code>gogoga</code>.</li>
+            <li>Click <strong>Install and use</strong>. Updates show up in the same place.</li>
+          </ol>
+        )
+      ) : zh ? (
+        <ol>
+          <li>打开 <strong>设置 → 第三方插件</strong>，关闭「安全模式」（新版叫「受限模式」）。</li>
+          <li>点 <strong>浏览</strong>，搜索 <code>{item.name}</code>。</li>
+          <li>点 <strong>安装</strong>，装好后点 <strong>启用</strong>。以后在「第三方插件」里检查更新。</li>
+        </ol>
+      ) : (
+        <ol>
+          <li>Open <strong>Settings → Community plugins</strong> and turn off Restricted mode.</li>
+          <li>Click <strong>Browse</strong> and search for <code>{item.name}</code>.</li>
+          <li>Click <strong>Install</strong>, then <strong>Enable</strong>. Check for updates on the same page.</li>
+        </ol>
+      )}
+      <p class="note">
+        {zh ? <>{isTheme ? "主题市场" : "插件市场"}的文件实际从 GitHub 下载。如果一直转圈或提示失败，换用<strong>离线包</strong>安装。</> : <>The directory downloads files from GitHub. If it hangs or fails, use the <strong>offline package</strong> instead.</>}
+      </p>
+    </div>
+  )}
+
+  <div class="tabpanel" role="tabpanel" id={`${uid}-zip-panel`} aria-labelledby={`${uid}-zip`} hidden={item.market}>
+    {zh ? (
+      <ol>
+        <li>下载 <a href={item.zip.url} download>{item.zip.name}</a>（{size(item.zip.size)}），解压得到 <code>{item.folder}</code> 文件夹。</li>
+        <li>打开你的库（vault）所在的文件夹，把 <code>{item.folder}</code> 整个放进 <code>{isTheme ? ".obsidian/themes/" : ".obsidian/plugins/"}</code>，没有这个文件夹就新建一个。</li>
+        <li>{isTheme ? <>重启 Obsidian，在 <strong>设置 → 外观 → 主题</strong> 里选择 gogoga。</> : <>重启 Obsidian，在 <strong>设置 → 第三方插件</strong> 关闭安全模式，在「已安装插件」里启用 {item.name}。</>}</li>
+      </ol>
+    ) : (
+      <ol>
+        <li>Download <a href={item.zip.url} download>{item.zip.name}</a> ({size(item.zip.size)}) and unzip it to get the <code>{item.folder}</code> folder.</li>
+        <li>Open your vault's folder and move <code>{item.folder}</code> into <code>{isTheme ? ".obsidian/themes/" : ".obsidian/plugins/"}</code> (create it if missing).</li>
+        <li>{isTheme ? <>Restart Obsidian and pick gogoga under <strong>Settings → Appearance → Themes</strong>.</> : <>Restart Obsidian, turn off Restricted mode in <strong>Settings → Community plugins</strong>, and enable {item.name}.</>}</li>
+      </ol>
+    )}
+    <p class="path">&lt;{zh ? "你的库" : "vault"}&gt;/{item.installPath}{isTheme ? "theme.css" : "main.js"}</p>
+    <p class="note">
+      {zh ? <><strong>.obsidian 是隐藏文件夹。</strong>macOS 在访达里按 <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>.</kbd> 显示，Windows 在资源管理器「查看」里勾选「隐藏的项目」。手机上的做法见 <a href={href(lang, "/install/#mobile")}>安装教程</a>。</> : <><strong>.obsidian is hidden.</strong> On macOS press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>.</kbd> in Finder; on Windows tick "Hidden items" under View. For phones see the <a href={href(lang, "/install/#mobile")}>install guide</a>.</>}
+    </p>
+  </div>
+
+  <div class="tabpanel" role="tabpanel" id={`${uid}-brat-panel`} aria-labelledby={`${uid}-brat`} hidden>
+    {zh ? (
+      <ol>
+        <li>先在插件市场安装并启用 <strong>BRAT</strong>（Obsidian42 - BRAT）。</li>
+        <li>打开 <strong>设置 → BRAT</strong>，点 <strong>{isTheme ? "Add beta theme" : "Add beta plugin"}</strong>。</li>
+        <li>填入 <code>{repo}</code>，版本选 Latest，点添加。BRAT 会在有新版本时帮你更新。</li>
+      </ol>
+    ) : (
+      <ol>
+        <li>Install and enable <strong>BRAT</strong> (Obsidian42 - BRAT) from the community directory.</li>
+        <li>Open <strong>Settings → BRAT</strong> and click <strong>{isTheme ? "Add beta theme" : "Add beta plugin"}</strong>.</li>
+        <li>Enter <code>{repo}</code>, keep Latest, and add it. BRAT keeps it updated.</li>
+      </ol>
+    )}
+    <p class="note note-warn">
+      {zh ? <>BRAT 和插件市场一样从 GitHub 下载，网络连不上 GitHub 时也会失败。</> : <>Like the directory, BRAT downloads from GitHub and fails when GitHub is unreachable.</>}
+    </p>
+  </div>
+</div>
+
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>("[data-tabs]")) {
+    const tabs = [...box.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const select = (tab: HTMLButtonElement) => {
+      for (const t of tabs) {
+        const on = t === tab;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute("aria-controls")!)!.hidden = !on;
+      }
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => select(t));
+      t.addEventListener("keydown", (e) => {
+        const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!d) return;
+        const next = tabs[(i + d + tabs.length) % tabs.length];
+        select(next);
+        next.focus();
+      });
+    });
+  }
+</script>

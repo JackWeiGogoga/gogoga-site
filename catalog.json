@@ -1,0 +1,114 @@
+{
+  "owner": "JackWeiGogoga",
+  "bundle": ["gogoga", "gogoga-icons", "gogoga-outline", "gogoga-mindmap", "gogoga-table"],
+  "items": [
+    {
+      "id": "gogoga",
+      "repo": "gogoga-theme",
+      "type": "theme",
+      "name": "gogoga",
+      "market": true,
+      "license": "AGPL-3.0",
+      "icon": "palette",
+      "cover": "/img/theme.png",
+      "tagline": {
+        "zh": "安静、像纸一样的界面，只用一个蓝色强调色。浅色和深色模式都精心调过。",
+        "en": "A calm, paper-like interface with a single blue accent, tuned for light and dark."
+      }
+    },
+    {
+      "id": "gogoga-mindmap",
+      "repo": "gogoga-mindmap",
+      "type": "plugin",
+      "name": "gogoga Mind Map",
+      "market": true,
+      "license": "MIT",
+      "icon": "tree-structure",
+      "cover": "/img/mindmap.png",
+      "tagline": {
+        "zh": "XMind 风格的思维导图。标题和列表就是节点，脑图和 Markdown 双向同步。",
+        "en": "XMind-style mind maps. Headings and lists are the nodes, kept in sync with Markdown."
+      }
+    },
+    {
+      "id": "gogoga-table",
+      "repo": "gogoga-table",
+      "type": "plugin",
+      "name": "gogoga Table",
+      "market": true,
+      "license": "MIT",
+      "icon": "table",
+      "cover": "/img/table.png",
+      "tagline": {
+        "zh": "Notion、飞书那样的表格：点格子就能改，合并、排序、状态列。文件里仍是标准 Markdown 表格。",
+        "en": "Notion-style tables: click a cell to edit, merge, sort, status columns. Still plain Markdown."
+      }
+    },
+    {
+      "id": "gogoga-outline",
+      "repo": "gogoga-outline",
+      "type": "plugin",
+      "name": "gogoga Outline",
+      "market": true,
+      "license": "MIT",
+      "icon": "list-dashes",
+      "cover": "/img/outline.png",
+      "tagline": {
+        "zh": "贴在编辑区边缘的标题导轨，悬停展开目录，点一下就跳过去。",
+        "en": "A heading rail on the edge of the editor. Hover to expand, click to jump."
+      }
+    },
+    {
+      "id": "gogoga-icons",
+      "repo": "gogoga-icons",
+      "type": "plugin",
+      "name": "gogoga Icons",
+      "market": true,
+      "license": "MIT",
+      "icon": "shapes",
+      "tagline": {
+        "zh": "主题的配套插件：把 Obsidian 内置的约 110 个界面图标换成 Phosphor 图标。",
+        "en": "Theme companion: swaps about 110 built-in interface icons for Phosphor icons."
+      }
+    },
+    {
+      "id": "gogoga-fav-sync",
+      "repo": "gogoga-fav-sync",
+      "type": "plugin",
+      "name": "gogoga Fav Sync",
+      "market": false,
+      "license": "MIT",
+      "icon": "bookmarks-simple",
+      "tagline": {
+        "zh": "把 B 站收藏夹和 X（Twitter）书签同步成 Obsidian 笔记。",
+        "en": "Sync Bilibili favorites and X (Twitter) bookmarks into Obsidian notes."
+      }
+    },
+    {
+      "id": "gogoga-invoice-sync",
+      "repo": "gogoga-invoice-sync",
+      "type": "plugin",
+      "name": "gogoga Invoice Sync",
+      "market": false,
+      "license": "MIT",
+      "icon": "receipt",
+      "tagline": {
+        "zh": "把专收发票的邮箱里的电子发票同步成笔记，解析数电票 XML。",
+        "en": "Sync e-invoices from a dedicated mailbox into notes, parsing the official XML."
+      }
+    },
+    {
+      "id": "gogoga-youtube",
+      "repo": "gogoga-youtube",
+      "type": "plugin",
+      "name": "gogoga YouTube",
+      "market": false,
+      "license": "MIT",
+      "icon": "youtube-logo",
+      "tagline": {
+        "zh": "在 Obsidian 里管理 YouTube 订阅、分组、最新视频和收藏。",
+        "en": "Manage YouTube subscriptions, groups, recent uploads and saved videos in Obsidian."
+      }
+    }
+  ]
+}

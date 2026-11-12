@@ -1,0 +1,23 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/styles/global.css"
+        ],
+        "createdAt": "2026-11-12T03:54:12.267Z",
+        "reason": "Claude: L288 is a prose blockquote rule mirroring the gogoga Obsidian theme's own blue blockquote bar (screenshots/preview.png); L342 is a neutral 2px TOC rail, not a card"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-11-12T06:42:21.538Z",
+        "reason": "Claude: the gogoga theme itself specifies Inter (theme.css --font-text-theme, ported from Tolaria); the demo and site must render the theme's own font for fidelity"
+      }
+    ]
+  }
+}

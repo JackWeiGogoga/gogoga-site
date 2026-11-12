@@ -1,0 +1,72 @@
+---
+import Base from "../../layouts/Base.astro";
+import Icon from "../Icon.astro";
+import InstallTabs from "../InstallTabs.astro";
+import Changelog from "../Changelog.astro";
+import { type Item, type Lang, strings, href, size, date } from "../../lib/site";
+interface Props { item: Item; lang: Lang }
+const { item, lang } = Astro.props;
+const s = strings(lang);
+const zh = lang === "zh";
+---
+<Base lang={lang} path={`/plugins/${item.id}/`} title={item.name} description={item.tagline[lang]} section="plugins">
+  <div class="page-head">
+    <div class="wrap">
+      <div class="crumbs"><a href={href(lang, "/plugins/")}>{s.allPlugins}</a> / {item.name}</div>
+      <div class="title-row">
+        <span class="glyph glyph-lg"><Icon name={item.icon} /></span>
+        <h1>{item.name}</h1>
+      </div>
+      <p class="tagline">{item.tagline[lang]}</p>
+      <div class="badges">
+        <span class="badge badge-accent">v{item.version}</span>
+        {item.type === "theme" && <span class="badge">{s.themeBadge}</span>}
+        {item.market
+          ? <span class="badge badge-ok"><Icon name="storefront" />{s.market}</span>
+          : <span class="badge">{s.notMarket}</span>}
+        <span class="badge">{item.license}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap layout">
+    <div>
+      <h2 style="margin:0 0 14px;font-size:20px;letter-spacing:-0.01em">{s.installIt}</h2>
+      <InstallTabs item={item} lang={lang} />
+
+      <article class="prose" set:html={item.readme[lang]} />
+
+      <Changelog item={item} lang={lang} />
+    </div>
+
+    <aside>
+      <div class="panel">
+        <a class="btn btn-primary btn-lg" href={item.zip.url} download>
+          <Icon name="download-simple" />{s.downloadZip}<span class="sub">{size(item.zip.size)}</span>
+        </a>
+        <dl class="facts">
+          <dt>{s.version}</dt><dd>{item.version}</dd>
+          <dt>{s.updated}</dt><dd>{date(item.published)}</dd>
+          {item.minAppVersion && <><dt>{s.minApp}</dt><dd>{item.minAppVersion}</dd></>}
+          <dt>{s.license}</dt><dd>{item.license}</dd>
+          <dt>{s.source}</dt><dd><a href={item.github} target="_blank" rel="noopener">GitHub</a></dd>
+        </dl>
+      </div>
+      <div class="panel panel-extra">
+        <h4>{s.sha}</h4>
+        <button class="copy hash" type="button" data-copy={item.zip.sha256} data-done={s.copied}>{item.zip.sha256}</button>
+      </div>
+      <div class="panel panel-extra">
+        <h4>{s.files}</h4>
+        <ul class="files">
+          {item.files.map((f) => (
+            <li><a href={f.url} download>{f.name}</a><span class="faint">{size(f.size)}</span></li>
+          ))}
+        </ul>
+        <p class="faint" style="font-size:12.5px;margin:10px 0 0">
+          {zh ? `放进 ${item.installPath}` : `Goes into ${item.installPath}`}
+        </p>
+      </div>
+    </aside>
+  </div>
+</Base>

@@ -1,0 +1,130 @@
+/* A look-alike of the Notebook Navigator plugin for the web demo (written for this site; the real
+   plugin is a separate project). It uses NN's class names and --nn-theme-* variables so the gogoga
+   theme's NN adaptation applies unchanged. Defaults below are what the theme overrides. Geometry
+   matches measurements of the plugin running with the theme (scripts/obsidian-ref.py nn). */
+body {
+  --nn-theme-nav-bg: var(--background-secondary);
+  --nn-theme-list-bg: var(--background-primary);
+  --nn-theme-foreground-muted: var(--text-muted);
+  --nn-theme-foreground-faded: var(--text-faint);
+  --nn-file-padding-vertical: 8px;
+  --nn-file-item-padding-horizontal: 16px;
+  --nn-theme-file-border-radius: 0px;
+  --nn-file-name-size: 13px;
+  --nn-file-small-size: 12px;
+  --nn-theme-file-name-font-weight: 500;
+  --nn-theme-file-preview-color: var(--text-muted);
+  --nn-theme-file-date-color: var(--text-muted);
+  --nn-theme-list-separator-color: var(--divider-color);
+  --nn-theme-file-selected-bg: var(--background-secondary-alt);
+  --nn-theme-file-tag-color: var(--text-muted);
+  --nn-theme-file-tag-bg: var(--background-modifier-hover);
+  --nn-theme-file-selected-tag-bg: var(--background-modifier-border-hover);
+  --nn-theme-file-tag-border-radius: 6px;
+  --nn-theme-file-tag-font-weight: 500;
+  --nn-theme-list-group-header-color: var(--text-muted);
+  --nn-theme-list-group-header-font-weight: 500;
+  --nn-theme-navitem-name-font-weight: 500;
+  --nn-theme-navitem-icon-color: var(--text-muted);
+  --nn-theme-navitem-hover-bg: var(--background-modifier-hover);
+  --nn-theme-navitem-selected-bg: var(--background-modifier-hover);
+  --nn-list-title-font-size: 14px;
+  --nn-scroller-padding: 10px;
+}
+
+.notebook-navigator { display: flex; flex-direction: column; overflow: hidden; background-color: var(--nn-theme-list-bg); }
+.nn-split-container { display: flex; flex-direction: row; flex: 1 1 auto; min-height: 0; }
+.nn-navigation-pane { display: flex; flex-direction: column; flex: 0 0 auto; width: 200px; background-color: var(--nn-theme-nav-bg); border-inline-end: 1px solid var(--divider-color); }
+.nn-list-pane { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; background-color: var(--nn-theme-list-bg); }
+
+/* pane headers */
+.nn-pane-header { display: flex; align-items: center; justify-content: flex-end; flex: 0 0 auto; padding: 8px; height: 32px; background-color: inherit; }
+.nn-header-actions { display: flex; align-items: center; gap: 2px; }
+.nn-header-actions--space-between { justify-content: space-between; flex: 1 1 auto; }
+.nn-icon-button {
+  display: flex; align-items: center; justify-content: center;
+  height: 25px; min-width: 34px; padding-inline: 8px; border-radius: 4px; font-size: 13px;
+  color: var(--text-muted); opacity: 0.85;
+}
+.nn-icon-button:hover { background-color: var(--background-modifier-hover); opacity: 1; }
+.nn-icon-button-active { background-color: var(--background-modifier-hover); }
+.nn-icon-button svg { width: 16px; height: 16px; }
+.nn-pane-header-title { display: flex; align-items: center; min-width: 0; padding-inline-start: 12px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.nn-pane-header-icon { display: flex; align-items: center; margin-inline-end: 8px; }
+.nn-pane-header-icon svg { width: 16px; height: 16px; }
+.nn-pane-header-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
+
+/* navigation tree */
+.nn-shortcut-pinned { flex: 0 0 auto; padding: 8px 10px 4px; border-bottom: 1px solid var(--divider-color); }
+.nn-navigation-pane-scroller { flex: 1 1 auto; overflow-y: auto; padding: 8px 10px 24px; }
+.nn-nav-list-spacer { height: 8px; }
+.nn-navitem { display: flex; align-items: center; height: 28px; padding-inline-start: calc(var(--level, 0) * 16px); line-height: 15px; cursor: pointer; }
+.nn-navitem-content {
+  display: flex; align-items: center; flex: 1 1 auto; min-width: 0; height: 28px;
+  padding-inline: 8px;
+  border-radius: 4px;
+}
+.nn-navitem:hover .nn-navitem-content { background-color: var(--nn-theme-navitem-hover-bg); }
+.nn-navitem.nn-selected .nn-navitem-content { background-color: var(--nn-theme-navitem-selected-bg); }
+.nn-navitem-chevron { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 16px; height: 16px; margin-inline-end: 4px; color: var(--text-muted); }
+.nn-navitem-chevron svg { width: 16px; height: 16px; transition: transform 0.12s; }
+.nn-navitem.is-expanded > .nn-navitem-content .nn-navitem-chevron svg { transform: rotate(90deg); }
+.nn-navitem-icon { display: flex; align-items: center; flex: 0 0 auto; width: 16px; height: 16px; margin-inline-end: 8px; color: var(--nn-theme-navitem-icon-color); }
+.nn-navitem-icon svg { width: 16px; height: 16px; }
+.nn-navitem-name { flex: 0 1 auto; min-width: 0; font-size: 13px; font-weight: var(--nn-theme-navitem-name-font-weight); line-height: 18.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-normal); }
+.nn-navitem-spacer { flex: 1 1 auto; }
+.nn-navitem-count { display: inline-flex; align-items: center; justify-content: center; height: 16px; padding-inline: 6px; margin-inline-end: -2px; font-size: 11px; line-height: 16px; color: var(--text-muted); border-radius: 8px; white-space: nowrap; }
+.nn-navitem-children { display: none; }
+.nn-navitem.is-expanded + .nn-navitem-children { display: block; }
+
+/* file list */
+.nn-list-pane-scroller { flex: 1 1 auto; overflow-y: auto; padding: 0 var(--nn-scroller-padding); scrollbar-width: none; }
+.nn-list-pane-scroller::-webkit-scrollbar, .nn-navigation-pane-scroller::-webkit-scrollbar { width: 0; }
+.nn-list-group-header {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; gap: 6px; height: 27px; padding-inline: 16px;
+  font-size: 12px; font-weight: var(--nn-theme-list-group-header-font-weight); line-height: 15.6px;
+  color: var(--nn-theme-list-group-header-color); background-color: var(--nn-theme-list-bg);
+}
+.nn-list-group-header-text { flex: 1 1 auto; }
+.nn-list-group-header svg { width: 14px; height: 14px; }
+.nn-virtual-file-item { position: relative; }
+.nn-virtual-file-item:not(.nn-last-file)::after {
+  content: ""; position: absolute; bottom: 0; height: 1px;
+  inset-inline-start: var(--nn-file-item-padding-horizontal); inset-inline-end: var(--nn-file-item-padding-horizontal);
+  background-color: var(--nn-theme-list-separator-color);
+}
+.nn-virtual-file-item.nn-hide-separator::after { display: none; }
+.nn-file { cursor: pointer; border-radius: var(--nn-theme-file-border-radius); }
+.nn-file-content { padding: var(--nn-file-padding-vertical) var(--nn-file-item-padding-horizontal); border-radius: inherit; }
+.nn-file:hover .nn-file-content { background-color: var(--background-modifier-hover); }
+.nn-file.nn-selected .nn-file-content { background-color: var(--nn-theme-file-selected-bg); }
+.nn-file-inner-content { display: flex; align-items: flex-start; gap: 4px; }
+.nn-file-text-content { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.nn-file-name { font-size: var(--nn-file-name-size); font-weight: var(--nn-theme-file-name-font-weight); line-height: 20px; color: var(--text-normal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nn-file-preview {
+  font-size: var(--nn-file-small-size); line-height: 18px; color: var(--nn-theme-file-preview-color);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.nn-file-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.nn-file-tag {
+  display: flex; align-items: center; height: 22px; padding-inline: 8px;
+  font-size: 12px; font-weight: var(--nn-theme-file-tag-font-weight); line-height: 12px;
+  color: var(--nn-theme-file-tag-color); background-color: var(--nn-theme-file-tag-bg);
+  border: 1px solid var(--nn-theme-file-tag-border-color, transparent); border-radius: var(--nn-theme-file-tag-border-radius);
+  cursor: pointer;
+}
+.nn-file.nn-selected .nn-file-tag { color: var(--nn-theme-file-selected-tag-color, var(--nn-theme-file-tag-color)); background-color: var(--nn-theme-file-selected-tag-bg); }
+.nn-file-second-line { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; line-height: 19px; color: var(--nn-theme-file-date-color); white-space: nowrap; overflow: hidden; }
+.nn-file-task-progress { display: flex; align-items: center; gap: 4px; }
+.nn-file-task-progress-icon { display: flex; align-items: center; justify-content: center; }
+.nn-file-task-progress-icon svg { width: 12.8px; height: 12.8px; }
+.nn-file-task-progress-track { width: 44px; height: 4px; border-radius: 999px; background-color: var(--background-modifier-border); overflow: hidden; }
+.nn-file-task-progress-fill { height: 100%; width: var(--nn-file-task-progress-width); border-radius: 999px; background-color: var(--text-muted); }
+.nn-file-date::before, .nn-parent-folder::before { content: "•"; margin-inline-end: 4px; color: var(--text-faint); }
+.nn-file-second-line > :first-child::before { content: none; }
+.nn-parent-folder { display: flex; align-items: center; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; }
+.nn-file-thumbnail { flex: 0 0 auto; width: 64px; height: 64px; margin-inline-start: 8px; margin-top: 2px; border-radius: 4px; overflow: hidden; align-self: center; }
+.nn-file-thumbnail img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nn-empty { padding: 24px 16px; font-size: 13px; color: var(--text-faint); text-align: center; }
+.nn-list-group-header-icon { display: flex; color: var(--text-muted); }

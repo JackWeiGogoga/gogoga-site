@@ -1,0 +1,9 @@
+---
+import Plugin from "../../components/pages/Plugin.astro";
+import { plugins } from "../../lib/site";
+export function getStaticPaths() {
+  return plugins.map((item) => ({ params: { id: item.id }, props: { item } }));
+}
+const { item } = Astro.props;
+---
+<Plugin item={item} lang="zh" />

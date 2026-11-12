@@ -1,0 +1,10 @@
+[Unit]
+Description=Rebuild obsidian.gogoga.top when a gogoga GitHub Release changes
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/gogoga-site
+ExecStart=/usr/bin/flock -n /run/gogoga-site.lock /bin/sh scripts/auto-update.sh
+Nice=10

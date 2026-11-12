@@ -1,0 +1,29 @@
+---
+import { type Item, type Lang, strings } from "../lib/site";
+interface Props { item: Item; lang: Lang; shown?: number }
+const { item, lang, shown = 4 } = Astro.props;
+const s = strings(lang);
+const releases = item.changelog[lang];
+---
+{releases.length > 0 && (
+  <section class="changelog" id="changelog" style="padding:48px 0 0">
+    <h2 style="font-size:23px;letter-spacing:-0.02em;margin:0 0 8px">{s.changelog}</h2>
+    {releases.slice(0, shown).map((r) => (
+      <div class="release">
+        <div><div class="ver">{r.version}</div><div class="date">{r.date}</div></div>
+        <div class="prose" set:html={r.html} />
+      </div>
+    ))}
+    {releases.length > shown && (
+      <details class="more-releases">
+        <summary class="btn btn-sm">{s.showAll(releases.length)}</summary>
+        {releases.slice(shown).map((r) => (
+          <div class="release">
+            <div><div class="ver">{r.version}</div><div class="date">{r.date}</div></div>
+            <div class="prose" set:html={r.html} />
+          </div>
+        ))}
+      </details>
+    )}
+  </section>
+)}

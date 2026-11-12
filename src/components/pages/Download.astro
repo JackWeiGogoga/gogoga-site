@@ -1,0 +1,91 @@
+---
+import Base from "../../layouts/Base.astro";
+import Icon from "../Icon.astro";
+import { type Lang, strings, href, size, date, plugins, theme, bundle, bundleItems } from "../../lib/site";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = strings(lang);
+const zh = lang === "zh";
+---
+<Base lang={lang} path="/download/" title={s.dlTitle} section="download">
+  <div class="page-head">
+    <div class="wrap">
+      <h1>{s.dlTitle}</h1>
+      <p class="tagline">{s.dlSub}</p>
+    </div>
+  </div>
+
+  <div class="wrap" style="padding-top:36px;padding-bottom:80px">
+    <h2 class="dl-h">{s.themeSection}</h2>
+    <div class="dl-theme">
+      <a class="dl-theme-shot" href={href(lang, "/theme/")}><img src="/img/theme.png" alt="" width="1024" height="576" loading="lazy" /></a>
+      <div>
+        <h3><a href={href(lang, "/theme/")}>{theme.name}</a> <span class="badge badge-accent">v{theme.version}</span></h3>
+        <p class="muted">{theme.tagline[lang]}</p>
+        <dl class="facts" style="max-width:360px">
+          <dt>{s.colDate}</dt><dd>{date(theme.published)}</dd>
+          <dt>{s.license}</dt><dd>{theme.license}</dd>
+          <dt>SHA-256</dt><dd><button class="copy hash" type="button" data-copy={theme.zip.sha256} data-done={s.copied} title={theme.zip.sha256}>{theme.zip.sha256.slice(0, 16)}…</button></dd>
+        </dl>
+        <div class="hero-actions" style="margin-top:16px">
+          <a class="btn btn-primary" href={theme.zip.url} download><Icon name="download-simple" />{zh ? "下载主题" : "Download theme"}<span class="sub">{size(theme.zip.size)}</span></a>
+          <a class="btn" href={href(lang, "/theme/#install")}>{zh ? "安装方法" : "How to install"}</a>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="dl-h">{zh ? "合集" : "Bundle"}</h2>
+    <div class="bundle">
+      <div>
+        <h3>{s.bundleTitle}</h3>
+        <p>{s.bundleDesc}</p>
+        <div class="chips">
+          {bundleItems.map((i) => <span class="badge">{i.name} {i.version}</span>)}
+        </div>
+      </div>
+      <a class="btn btn-primary btn-lg" href={bundle.url} download>
+        <Icon name="download-simple" />{s.downloadBundle}<span class="sub">{size(bundle.size)}</span>
+      </a>
+    </div>
+
+    <h2 class="dl-h">{s.pluginsSection}</h2>
+    <table class="dl-table">
+      <thead>
+        <tr>
+          <th>{s.colName}</th>
+          <th>{s.colVersion}</th>
+          <th class="hide-sm">{s.colDate}</th>
+          <th class="hide-sm">SHA-256</th>
+          <th class="right"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {plugins.map((i) => (
+          <tr>
+            <td>
+              <div class="name">
+                <span class="glyph"><Icon name={i.icon} /></span>
+                <div>
+                  <a href={href(lang, `/plugins/${i.id}/`)}>{i.name}</a>
+                  <div class="faint" style="font-size:12.5px">{i.market ? s.market : s.notMarket}</div>
+                </div>
+              </div>
+            </td>
+            <td>{i.version}</td>
+            <td class="hide-sm">{date(i.published)}</td>
+            <td class="hide-sm"><button class="copy hash" type="button" data-copy={i.zip.sha256} data-done={s.copied} title={i.zip.sha256}>{i.zip.sha256.slice(0, 12)}…</button></td>
+            <td class="right">
+              <a class="btn btn-sm" href={i.zip.url} download><Icon name="download-simple" />{size(i.zip.size)}</a>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+
+    <p class="note" style="margin-top:28px">
+      {zh
+        ? <>下载后怎么装：看 <a href={href(lang, "/install/#offline")}>安装教程 · 离线包</a>。想用脚本检查更新，可以读取 <a href="/api/latest.json"><code>/api/latest.json</code></a>，里面有每个版本的文件地址和 SHA-256。</>
+        : <>How to install a package: see <a href={href(lang, "/install/#offline")}>Install guide · Offline package</a>. Scripts can read <a href="/api/latest.json"><code>/api/latest.json</code></a> for every file URL and SHA-256.</>}
+    </p>
+  </div>
+</Base>

@@ -1,0 +1,219 @@
+---
+import Base from "../../layouts/Base.astro";
+import Icon from "../Icon.astro";
+import DemoFrame from "../DemoFrame.astro";
+import InstallTabs from "../InstallTabs.astro";
+import Changelog from "../Changelog.astro";
+import { type Lang, strings, href, size, date, theme, byId, bundle } from "../../lib/site";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = strings(lang);
+const zh = lang === "zh";
+const icons = byId("gogoga-icons");
+const outline = byId("gogoga-outline");
+
+const T = zh
+  ? {
+      eyebrow: "Obsidian 主题",
+      title: "安静、克制，适合长时间写作",
+      lead: "纸张般的浅色、温暖的深色，加上一抹蓝色强调色。排版、配色和细节都照着 Tolaria 的设计语言一点点调过，打开就是一个让人想写字的地方。",
+      download: "下载主题",
+      howto: "安装方法",
+      featuresTitle: "为写作调过的每一处",
+      typeTitle: "排版",
+      typeBody: "Inter 字体、15px 正文、740px 行宽，标题沿用 32/27/20/17 的字号阶梯并带负字距，一级标题下有一道分隔线。中文用系统字体回落，中英混排同样整齐。",
+      typePoints: ["蓝色列表符号，嵌套层级换不同形状", "点状下划线的双链，和外链区分开", "引用块带强调色边栏，Callout 配色柔和", "深色代码块，浅色主题里也不刺眼"],
+      companionTitle: "配套插件",
+      companionLead: "主题本身不依赖任何插件。下面两个是为它做的搭档，装上之后整个界面更统一。",
+      iconsBody: "把 Obsidian 约 110 个内置界面图标换成 Phosphor 图标，线条更细、更圆润，和主题的气质一致。",
+      outlineBody: "编辑区边缘的一条标题导轨，鼠标靠近时刻度像程序坞一样波浪式展开，悬停预览章节，点击跳转。",
+      more: "了解插件",
+      optionsTitle: "可以按自己的习惯调",
+      optionsLead: "装上 Style Settings 插件后，设置里会多出 gogoga 的选项页。所有开关默认关闭，不装也是主题本来的样子。",
+      installTitle: "安装主题",
+      bundleNote: "想把主题和配套插件一次装齐，可以下载",
+      bundleName: "gogoga 合集",
+      readme: "完整说明",
+    }
+  : {
+      eyebrow: "Obsidian theme",
+      title: "Calm and restrained, made for long writing sessions",
+      lead: "A paper-like light palette, a warm dark one, and a single blue accent. Typography, color and details follow Tolaria's design language, so Obsidian feels like a place you want to write in.",
+      download: "Download theme",
+      howto: "How to install",
+      featuresTitle: "Every detail tuned for writing",
+      typeTitle: "Typography",
+      typeBody: "Inter at 15px with a 740px measure, Tolaria's 32/27/20/17 heading ladder with negative tracking, and a divider under the H1. CJK text falls back to system fonts and mixes cleanly.",
+      typePoints: ["Blue list markers that change shape per level", "Dotted-underline wikilinks, distinct from web links", "Accent-rail blockquotes and soft callouts", "Near-black code blocks that stay easy on the eyes"],
+      companionTitle: "Companion plugins",
+      companionLead: "The theme needs no plugins. These two were made for it and make the whole interface feel consistent.",
+      iconsBody: "Swaps about 110 built-in interface icons for Phosphor icons: thinner, rounder strokes that match the theme.",
+      outlineBody: "A heading rail on the edge of the editor. It rises in a dock-like wave under the cursor, previews sections and jumps on click.",
+      more: "Learn more",
+      optionsTitle: "Tune it to your taste",
+      optionsLead: "With the Style Settings plugin, a gogoga page appears in settings. Every switch is off by default, so the theme looks as intended without it.",
+      installTitle: "Install the theme",
+      bundleNote: "To install the theme and its companion plugins in one go, download the",
+      bundleName: "gogoga bundle",
+      readme: "Full documentation",
+    };
+
+const features = zh
+  ? [
+      { icon: "sun-horizon", title: "两套配色", body: "浅色是白纸配深灰字，侧栏 #F7F6F3；深色是暖炭灰配米白字，夜里也不刺眼。强调色跟随 Obsidian 的设置，想换就换。" },
+      { icon: "text-aa", title: "讲究的排版", body: "Inter 字体、舒服的行高和 740px 行宽，标题有清楚的层级，一级标题当作文章标题。" },
+      { icon: "sidebar-simple", title: "侧栏也一样好看", body: "原生文件管理器用文件夹图标和连接线；装了 Notebook Navigator 会自动适配成 Tolaria 式三栏。" },
+      { icon: "highlighter", title: "荧光笔记", body: "一级标题压在马克笔色块上，高亮两头斜着收尾，下划线变成记号笔，五项可单独开。" },
+      { icon: "eye", title: "聚焦写作", body: "聚焦模式只让光标所在的段落保持清晰；悬停行强调、标题等级标记帮你在长文里找位置。" },
+      { icon: "sliders-horizontal", title: "细节可调", body: "强调色、字体、字重、行宽、加粗样式、表格列宽都能调，浅色深色分开设置。" },
+    ]
+  : [
+      { icon: "sun-horizon", title: "Two palettes", body: "Dark gray on white with a #F7F6F3 sidebar, and off-white on warm charcoal for night. The accent follows Obsidian's own setting." },
+      { icon: "text-aa", title: "Careful typography", body: "Inter, comfortable line height and a 740px measure, with a clear heading hierarchy and the H1 as the title." },
+      { icon: "sidebar-simple", title: "A sidebar to match", body: "The built-in file explorer gets folder icons and guide lines; Notebook Navigator becomes a Tolaria-style three-pane layout." },
+      { icon: "highlighter", title: "Highlighter notes", body: "Headings on marker blocks, highlights with slanted ends, marker-pen underlines. Five switches, each optional." },
+      { icon: "eye", title: "Focused writing", body: "Focus mode keeps only the current paragraph sharp; hover highlight and heading markers help in long notes." },
+      { icon: "sliders-horizontal", title: "Adjustable details", body: "Accent, fonts, weight, measure, bold style and table widths, set separately for light and dark." },
+    ];
+
+const options = zh
+  ? ["强调色", "行内代码颜色", "标题颜色", "斜体颜色", "正文字体", "正文字重", "加粗样式：经典 / 强调色 / 荧光笔", "正文行宽", "表格最小列宽", "隐藏一级标题分隔线", "统一嵌套列表符号", "系统字体渲染（macOS）", "悬停行强调", "标题等级标记", "聚焦模式", "荧光笔记（5 项）"]
+  : ["Accent color", "Inline code color", "Heading colors", "Italic color", "Body font", "Body weight", "Bold style: classic / accent / highlighter", "Text measure", "Table column floor", "Hide H1 divider", "One bullet shape", "System font rendering (macOS)", "Hover line highlight", "Heading level markers", "Focus mode", "Highlighter notes (5 options)"];
+---
+<Base lang={lang} path="/theme/" title={zh ? "gogoga 主题" : "gogoga theme"} description={theme.tagline[lang]} section="theme">
+  <section class="theme-hero">
+    <div class="wrap">
+      <p class="eyebrow">{T.eyebrow}</p>
+      <h1>gogoga</h1>
+      <p class="theme-title">{T.title}</p>
+      <p class="theme-lead">{T.lead}</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href={theme.zip.url} download><Icon name="download-simple" />{T.download}<span class="sub">{size(theme.zip.size)}</span></a>
+        <a class="btn btn-lg" href="#install"><Icon name="book-open" />{T.howto}</a>
+      </div>
+      <div class="badges">
+        <span class="badge badge-accent">v{theme.version}</span>
+        <span class="badge badge-ok"><Icon name="storefront" />{s.themeMarket}</span>
+        <span class="badge">{s.updated} {date(theme.published)}</span>
+        <span class="badge">{theme.license}</span>
+      </div>
+    </div>
+    <div class="wrap wrap-wide">
+      <DemoFrame lang={lang} tall />
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="section-head"><div><h2>{T.featuresTitle}</h2></div></div>
+      <div class="feature-grid">
+        {features.map((f) => (
+          <div class="feature">
+            <span class="glyph"><Icon name={f.icon} /></span>
+            <h3>{f.title}</h3>
+            <p>{f.body}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap split">
+      <div class="split-text">
+        <p class="eyebrow">{T.typeTitle}</p>
+        <h2>{zh ? "像一页排好的纸" : "Like a well-set page"}</h2>
+        <p>{T.typeBody}</p>
+        <ul class="ticks">{T.typePoints.map((p) => <li><Icon name="check" />{p}</li>)}</ul>
+      </div>
+      <div class="split-media pair">
+        <img src="/img/theme/editor-light.jpg" alt={zh ? "浅色模式下的正文排版" : "Body text in light mode"} width="1200" height="900" loading="lazy" />
+        <img src="/img/theme/callouts-light.jpg" alt={zh ? "引用块和 Callout" : "Blockquotes and callouts"} width="1200" height="900" loading="lazy" />
+        <img src="/img/theme/editor-dark.jpg" alt={zh ? "深色模式下的代码块" : "Code blocks in dark mode"} width="1200" height="900" loading="lazy" />
+        <img src="/img/theme/table-dark.jpg" alt={zh ? "深色模式下的表格和公式" : "Tables and math in dark mode"} width="1200" height="900" loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap split split-rev">
+      <div class="split-media pair">
+        <img src="/img/theme/marker-light.jpg" alt={zh ? "荧光笔记（浅色）" : "Highlighter notes (light)"} width="1200" height="900" loading="lazy" />
+        <img src="/img/theme/marker-dark.jpg" alt={zh ? "荧光笔记（深色）" : "Highlighter notes (dark)"} width="1200" height="900" loading="lazy" />
+      </div>
+      <div class="split-text">
+        <p class="eyebrow">{zh ? "荧光笔记" : "Highlighter notes"}</p>
+        <h2>{zh ? "像在纸上做笔记" : "Like marking up paper"}</h2>
+        <p>{zh
+          ? "在 Style Settings 里打开「荧光笔记」：一级标题压在马克笔色块上，二三级标题下半截刷一道荧光笔，高亮两头斜着收尾，下划线变成粗记号笔线，删除线变成红线划掉。五项可以单独开，荧光笔颜色可换，深色模式下同样好看。"
+          : "Turn on Highlighter notes in Style Settings: the H1 sits on a marker block, H2 and H3 get a highlighter stroke, highlights end in slanted tips, underlines become thick marker lines and strikethrough a red line. Each of the five is optional, the color is yours to pick, and it works in dark mode too."}</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">{T.companionTitle}</p>
+          <h2>{zh ? "和主题一起用更好" : "Even better together"}</h2>
+          <p>{T.companionLead}</p>
+        </div>
+      </div>
+      <div class="companions">
+        <a class="card companion" href={href(lang, "/plugins/gogoga-icons/")}>
+          <div class="card-cover wide"><img src="/img/theme/icons-compare.jpg" alt={zh ? "Obsidian 默认图标与 gogoga icons 对比" : "Default icons vs gogoga icons"} width="1840" height="770" loading="lazy" /></div>
+          <div class="card-body">
+            <div class="card-title"><span class="glyph"><Icon name={icons.icon} /></span><h3>{icons.name}</h3></div>
+            <p>{T.iconsBody}</p>
+            <div class="card-meta"><span class="badge">v{icons.version}</span><span class="more">{T.more}<Icon name="arrow-right" /></span></div>
+          </div>
+        </a>
+        <a class="card companion" href={href(lang, "/plugins/gogoga-outline/")}>
+          <div class="card-cover wide"><img src="/img/outline.png" alt={zh ? "gogoga outline 的标题导轨" : "The gogoga outline heading rail"} width="820" height="461" loading="lazy" /></div>
+          <div class="card-body">
+            <div class="card-title"><span class="glyph"><Icon name={outline.icon} /></span><h3>{outline.name}</h3></div>
+            <p>{T.outlineBody}</p>
+            <div class="card-meta"><span class="badge">v{outline.version}</span><span class="more">{T.more}<Icon name="arrow-right" /></span></div>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Style Settings</p>
+          <h2>{T.optionsTitle}</h2>
+          <p>{T.optionsLead}</p>
+        </div>
+      </div>
+      <ul class="option-chips">{options.map((o) => <li>{o}</li>)}</ul>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap theme-install">
+      <div>
+        <h2>{T.installTitle}</h2>
+        <InstallTabs item={theme} lang={lang} />
+        <p class="muted" style="font-size:14px;margin:-24px 0 0">
+          {T.bundleNote} <a href={bundle.url} download>{T.bundleName}</a>{zh ? `（${size(bundle.size)}）。` : ` (${size(bundle.size)}).`}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding-top:0">
+    <div class="wrap">
+      <details class="readme-box">
+        <summary><h2>{T.readme}</h2><Icon name="caret-down" /></summary>
+        <article class="prose" set:html={theme.readme[lang]} />
+      </details>
+      <Changelog item={theme} lang={lang} />
+    </div>
+  </section>
+</Base>

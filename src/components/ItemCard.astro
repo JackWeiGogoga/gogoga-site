@@ -1,0 +1,35 @@
+---
+import Icon from "./Icon.astro";
+import { type Item, type Lang, strings, href, itemPath } from "../lib/site";
+interface Props { item: Item; lang: Lang; compact?: boolean }
+const { item, lang, compact } = Astro.props;
+const s = strings(lang);
+const url = href(lang, itemPath(item));
+---
+{compact ? (
+  <a class="card row-card" href={url}>
+    <span class="glyph"><Icon name={item.icon} /></span>
+    <span class="grow">
+      <h3>{item.name}</h3>
+      <p>{item.tagline[lang]}</p>
+    </span>
+    <span class="badge">v{item.version}</span>
+  </a>
+) : (
+  <a class="card" href={url}>
+    {item.cover && (
+      <div class="card-cover"><img src={item.cover} alt="" loading="lazy" width="1200" height="675" /></div>
+    )}
+    <div class="card-body">
+      <div class="card-title">
+        <span class="glyph"><Icon name={item.icon} /></span>
+        <h3>{item.name}</h3>
+      </div>
+      <p>{item.tagline[lang]}</p>
+      <div class="card-meta">
+        <span class="badge">v{item.version}</span>
+        {item.market && <span class="badge badge-ok"><Icon name="storefront" />{s.market}</span>}
+      </div>
+    </div>
+  </a>
+)}

@@ -1,0 +1,103 @@
+---
+import Base from "../../layouts/Base.astro";
+import Icon from "../Icon.astro";
+import ItemCard from "../ItemCard.astro";
+import DemoFrame from "../DemoFrame.astro";
+import { type Lang, strings, href, size, theme, plugins, bundle, byId } from "../../lib/site";
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = strings(lang);
+const zh = lang === "zh";
+const featured = ["gogoga-mindmap", "gogoga-table", "gogoga-outline"];
+const rest = plugins.filter((p) => !featured.includes(p.id));
+---
+<Base lang={lang} path="/">
+  <section class="demo-hero">
+    <div class="wrap wrap-wide">
+      <div class="demo-hero-head">
+        <div>
+          <h1>{zh ? <>gogoga，<span class="accent">让人想写字的</span> Obsidian 主题</> : <>gogoga, an Obsidian theme <span class="accent">you want to write in</span></>}</h1>
+          <p>{zh ? "下面就是装好 gogoga 主题的 Obsidian，可以直接点开笔记、切换深色、打开荧光笔记试试。" : "Below is Obsidian with the gogoga theme installed. Open notes, switch to dark, try the highlighter look."}</p>
+        </div>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href={theme.zip.url} download><Icon name="download-simple" />{zh ? "下载主题" : "Download theme"}<span class="sub">{size(theme.zip.size)}</span></a>
+          <a class="btn btn-lg" href={href(lang, "/theme/")}>{zh ? "了解主题" : "About the theme"}<Icon name="arrow-right" /></a>
+        </div>
+      </div>
+      <DemoFrame lang={lang} />
+      <p class="hero-note"><Icon name="check-circle" />{s.heroNote}</p>
+    </div>
+  </section>
+
+  <section id="theme">
+    <div class="wrap home-theme">
+      <div class="split-text">
+        <p class="eyebrow">{s.themeSection}</p>
+        <h2>{zh ? "一个让人想写字的地方" : "A place you want to write in"}</h2>
+        <p>{zh
+          ? "gogoga 主题复刻 Tolaria 的设计语言：纸张般的浅色、温暖的深色、一抹蓝色强调色，Inter 字体和 740px 行宽。不装任何插件就能用，装上配套插件更完整。"
+          : "The gogoga theme brings Tolaria's design language to Obsidian: a paper-like light palette, a warm dark one, a single blue accent, Inter and a 740px measure. It works on its own and gets even better with its companion plugins."}</p>
+        <ul class="ticks">
+          {(zh
+            ? ["浅色、深色都精心调过", "原生文件管理器与 Notebook Navigator 都适配", "荧光笔记、聚焦模式等可选效果"]
+            : ["Light and dark, both carefully tuned", "Styles the file explorer and Notebook Navigator", "Optional highlighter notes and focus mode"]
+          ).map((t) => <li><Icon name="check" />{t}</li>)}
+        </ul>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href={href(lang, "/theme/")}>{zh ? "了解主题" : "Explore the theme"}<Icon name="arrow-right" /></a>
+          <a class="btn" href={bundle.url} download><Icon name="download-simple" />{s.downloadBundle}<span class="sub">{size(bundle.size)}</span></a>
+        </div>
+      </div>
+      <div class="pair">
+        <img src="/img/theme/editor-light.jpg" alt={zh ? "浅色模式下的正文" : "Body text in light mode"} width="1200" height="900" loading="lazy" />
+        <img src="/img/theme/marker-dark.jpg" alt={zh ? "深色模式下的荧光笔记" : "Highlighter notes in dark mode"} width="1200" height="900" loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <section id="plugins" class="band">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">{s.pluginsSection}</p>
+          <h2>{zh ? "让 Obsidian 更顺手的插件" : "Plugins that make Obsidian nicer to use"}</h2>
+          <p>{zh ? "不依赖主题，任何主题下都能用。" : "Independent of the theme; they work with any theme."}</p>
+        </div>
+        <a class="btn" href={href(lang, "/plugins/")}>{s.allPlugins}<Icon name="arrow-right" /></a>
+      </div>
+      <div class="grid grid-3">
+        {featured.map((id) => <ItemCard item={byId(id)} lang={lang} />)}
+      </div>
+      <div class="grid grid-2" style="margin-top:18px">
+        {rest.map((p) => <ItemCard item={p} lang={lang} compact />)}
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">{s.navInstall}</p>
+          <h2>{s.howSection}</h2>
+          <p>{s.howSectionSub}</p>
+        </div>
+        <a class="btn" href={href(lang, "/install/")}>{s.readGuide}<Icon name="arrow-right" /></a>
+      </div>
+      <div class="methods">
+        <div class="method">
+          <span class="glyph"><Icon name="storefront" /></span>
+          <h3>{s.m1}</h3><p>{s.m1d}</p><p class="when">{s.m1w}</p>
+        </div>
+        <div class="method">
+          <span class="glyph"><Icon name="package" /></span>
+          <h3>{s.m2}</h3><p>{s.m2d}</p><p class="when">{s.m2w}</p>
+        </div>
+        <div class="method">
+          <span class="glyph"><Icon name="flask" /></span>
+          <h3>{s.m3}</h3><p>{s.m3d}</p><p class="when">{s.m3w}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
