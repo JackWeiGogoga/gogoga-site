@@ -413,7 +413,6 @@ svg.svg-icon { width: var(--icon-size); height: var(--icon-size); display: block
 .markdown-rendered .task-list-item > .list-bullet { display: none; }
 .markdown-rendered .task-list-item.is-checked { color: var(--checklist-done-color); text-decoration: var(--checklist-done-decoration); }
 .markdown-rendered .task-list-item.is-checked :is(ul, ol) { color: var(--text-normal); text-decoration: none; }
-input[type="checkbox"].metadata-input-checkbox { top: 0; width: 18px; height: 18px; margin: 4px 8px; }
 input[type="checkbox"]:is(.task-list-item-checkbox, .metadata-input-checkbox) {
   -webkit-appearance: none; appearance: none;
   position: relative; top: 2.67px;
@@ -423,8 +422,9 @@ input[type="checkbox"]:is(.task-list-item-checkbox, .metadata-input-checkbox) {
   background-color: transparent; cursor: pointer;
 }
 /* in a task list the box hangs in the bullet column */
-.markdown-rendered li.task-list-item > input[type="checkbox"].metadata-input-checkbox { top: 0; width: 18px; height: 18px; margin: 4px 8px; }
-input[type="checkbox"]:is(.task-list-item-checkbox, .metadata-input-checkbox) { margin: 0 8px 0 -27px; }
+.markdown-rendered li.task-list-item > input[type="checkbox"].task-list-item-checkbox { margin: 0 8px 0 -27px; }
+/* the checkbox of a boolean property */
+input[type="checkbox"].metadata-input-checkbox { top: 0; width: 18px; height: 18px; margin: 4px 8px; }
 input[type="checkbox"]:is(.task-list-item-checkbox, .metadata-input-checkbox):hover { border-color: var(--checkbox-border-color-hover); }
 input[type="checkbox"]:is(.task-list-item-checkbox, .metadata-input-checkbox):checked { background-color: var(--checkbox-color); border-color: var(--checkbox-color); }
 input[type="checkbox"]:is(.task-list-item-checkbox, .metadata-input-checkbox):checked:hover { background-color: var(--checkbox-color-hover); border-color: var(--checkbox-color-hover); }
