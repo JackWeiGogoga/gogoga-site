@@ -10,7 +10,7 @@ interface Props {
   description?: string;
   /** Path of this page without the language prefix, e.g. "/download/". */
   path: string;
-  section?: "theme" | "plugins" | "download" | "install" | "faq";
+  section?: "theme" | "plugins" | "download" | "install" | "faq" | "community";
 }
 const { lang, title, description, path, section } = Astro.props;
 const s = strings(lang);
@@ -23,6 +23,7 @@ const nav = [
   { key: "download", label: s.navDownload, to: "/download/" },
   { key: "install", label: s.navInstall, to: "/install/" },
   { key: "faq", label: s.navFaq, to: "/faq/" },
+  { key: "community", label: s.navCommunity, to: "/community/" },
 ] as const;
 ---
 <!doctype html>
@@ -88,6 +89,7 @@ const nav = [
           <a href={href(lang, "/download/")}>{s.navDownload}</a>
           <a href={href(lang, "/install/")}>{s.navInstall}</a>
           <a href={href(lang, "/faq/")}>{s.navFaq}</a>
+          <a href={href(lang, "/community/")}>{s.navCommunity}</a>
           <a href={GITHUB} target="_blank" rel="noopener">GitHub</a>
           <a href={AFDIAN} target="_blank" rel="noopener">{s.support}</a>
         </nav>
