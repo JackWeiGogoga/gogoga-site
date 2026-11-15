@@ -26,7 +26,7 @@ const OWNER = catalog.owner;
 
 // Sections that the site replaces with its own UI (install tabs, changelog, download box).
 const DROP_SECTIONS = [
-  /^(安装|install)/i, /^(开发|development)/i, /^(发布|release)$/i, /^(支持作者|support)/i,
+  /^(安装|install)/i, /^(开发|development)/i, /^(发布|release)$/i, /^(支持作者|support)/i, /^(交流|community)/i,
   /^(更新日志|changelog)/i, /^(许可|license)/i,
 ];
 
