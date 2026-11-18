@@ -1,10 +1,13 @@
 ---
 // The live theme demo (/demo/) embedded in a site page. It follows the site's light/dark switch.
+// note: open this vault path first; compact: start with the navigator folded and no hint bubble
+// (plugin pages, where the note itself is the point). Buttons with data-demo-open="<path>" inside
+// the same [data-demo-scope] switch the note and get aria-pressed as the demo moves around.
 import type { Lang } from "../lib/site";
-interface Props { lang: Lang; tall?: boolean }
-const { lang, tall } = Astro.props;
+interface Props { lang: Lang; tall?: boolean; note?: string; compact?: boolean }
+const { lang, tall, note, compact } = Astro.props;
 ---
-<div class={`demo-frame${tall ? " is-tall" : ""}`} data-demo-frame data-lang={lang}>
+<div class={`demo-frame${tall ? " is-tall" : ""}`} data-demo-frame data-lang={lang} data-note={note} data-compact={compact ? "1" : undefined}>
   <iframe title={lang === "zh" ? "gogoga 主题在线体验" : "gogoga theme live demo"} loading="eager"></iframe>
 </div>
 
@@ -17,9 +20,21 @@ const { lang, tall } = Astro.props;
     const frame = box.querySelector("iframe")!;
     const q = new URLSearchParams({ theme: isDark() ? "dark" : "light" });
     if (box.dataset.lang === "en") q.set("lang", "en");
+    if (box.dataset.note) q.set("note", box.dataset.note);
+    if (box.dataset.compact) { q.set("nav", "0"); q.set("hint", "0"); }
     frame.src = `/demo/?${q}`;
     const sync = () => frame.contentWindow?.postMessage({ gogogaDemo: "mode", mode: isDark() ? "dark" : "light" }, location.origin);
     new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
+
+    // Note tabs next to the frame
+    const scope = box.closest<HTMLElement>("[data-demo-scope]");
+    if (!scope) continue;
+    const tabs = [...scope.querySelectorAll<HTMLButtonElement>("[data-demo-open]")];
+    const mark = (path: string) => tabs.forEach((t) => t.setAttribute("aria-pressed", String(t.dataset.demoOpen === path)));
+    for (const t of tabs) t.addEventListener("click", () => { mark(t.dataset.demoOpen!); frame.contentWindow?.postMessage({ gogogaDemo: "open", path: t.dataset.demoOpen }, location.origin); });
+    window.addEventListener("message", (e) => {
+      if (e.origin === location.origin && e.source === frame.contentWindow && e.data?.gogogaDemo === "note") mark(e.data.path);
+    });
   }
 </script>

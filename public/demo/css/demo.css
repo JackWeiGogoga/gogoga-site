@@ -95,9 +95,9 @@
 }
 
 /* the mind map's bottom toolbar sits above the demo's option bar */
-.mod-root:has(#demo-dock:not([hidden])) .gg-mm-root { --mm-bottom-inset: 72px; }
+.mod-root:has(#demo-dock:not([hidden])) .gg-mm-root { --mm-bottom-inset: 72px !important; }
 @media (max-width: 820px) {
-  .mod-root:has(#demo-dock:not([hidden])) .gg-mm-root { --mm-bottom-inset: 64px; }
+  .mod-root:has(#demo-dock:not([hidden])) .gg-mm-root { --mm-bottom-inset: 64px !important; }
 }
 
 /* phones: the outline rail would sit on the text (18px margin) and there is no hover to scrub it */

@@ -3,11 +3,19 @@ import Base from "../../layouts/Base.astro";
 import Icon from "../Icon.astro";
 import InstallTabs from "../InstallTabs.astro";
 import Changelog from "../Changelog.astro";
+import DemoFrame from "../DemoFrame.astro";
+import { demoExamples } from "../../demo/vault";
 import { type Item, type Lang, strings, href, size, date } from "../../lib/site";
 interface Props { item: Item; lang: Lang }
 const { item, lang } = Astro.props;
 const s = strings(lang);
 const zh = lang === "zh";
+// The plugin's own example notes, opened in the live demo (gogoga Mind Map has them)
+const ex = item.examples;
+const tabs = ex ? demoExamples(item.id) : [];
+const start = ex && (tabs.find((t) => t.path.endsWith("/" + (item as { examplesStart?: string }).examplesStart)) ?? tabs[0]);
+const order = (t: { path: string }) => (t === start ? 0 : 1);
+tabs.sort((a, b) => order(a) - order(b));
 ---
 <Base lang={lang} path={`/plugins/${item.id}/`} title={item.name} description={item.tagline[lang]} section="plugins">
   <div class="page-head">
@@ -28,6 +36,36 @@ const zh = lang === "zh";
       </div>
     </div>
   </div>
+
+  {ex && start && (
+    <section class="wrap try" data-demo-scope>
+      <div class="try-head">
+        <div>
+          <h2>{zh ? "在线试用" : "Try it online"}</h2>
+          <p>
+            {zh
+              ? `下面就是装好 ${item.name} 的 Obsidian，打开的是插件自带的示例文档。可以直接编辑、折叠、换主题，改动只留在这个页面里。想看某篇的 Markdown 写法，点笔记右上角的笔形按钮切到源码。`
+              : `This is Obsidian with ${item.name} installed, opened on the plugin's own example notes (in Chinese). Edit, fold and switch themes right here; changes stay on this page. To see how a note is written, switch it to source with the pencil button at its top right.`}
+          </p>
+        </div>
+        <a class="btn btn-primary" href={ex.zip.url} download>
+          <Icon name="download-simple" />{zh ? "下载全部示例" : "Download the examples"}<span class="sub">{size(ex.zip.size)}</span>
+        </a>
+      </div>
+      <div class="try-tabs" role="toolbar" aria-label={zh ? "示例文档" : "Example notes"}>
+        {tabs.map((t) => (
+          <button type="button" data-demo-open={t.path} aria-pressed={String(t === start)}><Icon name="file-text" />{t.title}</button>
+        ))}
+      </div>
+      <DemoFrame lang={lang} note={start.path} compact tall />
+      <p class="try-foot">
+        {zh
+          ? <>解压后把「{ex.folder}」文件夹拖进你的库里就能看到。也可以单独下载：</>
+          : <>Unzip and drag the “{ex.folder}” folder into your vault. Or download one file:</>}
+        {ex.files.filter((f) => f.name !== "README.md").map((f, i) => <>{i > 0 && " · "}<a href={f.url} download>{f.name}</a></>)}
+      </p>
+    </section>
+  )}
 
   <div class="wrap layout">
     <div>

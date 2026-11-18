@@ -25,6 +25,8 @@
       "license": "MIT",
       "icon": "tree-structure",
       "cover": "/img/mindmap.png",
+      "examplesFolder": "脑图示例",
+      "examplesStart": "Mind Map 使用指南.md",
       "tagline": {
         "zh": "XMind 风格的思维导图。标题和列表就是节点，脑图和 Markdown 双向同步。",
         "en": "XMind-style mind maps. Headings and lists are the nodes, kept in sync with Markdown."

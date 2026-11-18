@@ -13,7 +13,10 @@ interface Data {
   pluginIcons: Record<string, string>; plugins: PluginRef[]; pluginData: Record<string, unknown>;
   assets: { path: string; url: string }[];
 }
+import { createSourceView, type SourceView } from "./source-view";
 import { createObsidian, type Component } from "./obsidian-shim";
+
+const EN = new URLSearchParams(location.search).get("lang") === "en";
 
 // Errors of this page load, for checking the demo headlessly (window.__demoErrors)
 const demoErrors: string[] = [];
@@ -49,7 +52,10 @@ function setMode(mode: "light" | "dark") {
 }
 setMode((document.documentElement.dataset.startMode as "light" | "dark") || "light");
 window.addEventListener("message", (e) => {
-  if (e.data && e.data.gogogaDemo === "mode") setMode(e.data.mode);
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.gogogaDemo === "mode") setMode(e.data.mode);
+  // the embedding page's tabs (plugin pages: one tab per example note)
+  if (e.data.gogogaDemo === "open") { const n = data.notes.find((x) => x.path === e.data.path); if (n) openNote(n.id); }
 });
 
 const MARKER = ["gogoga-marker-h1", "gogoga-marker-headings", "gogoga-marker-highlight", "gogoga-marker-underline", "gogoga-marker-strike"];
@@ -220,7 +226,7 @@ setLinkResolver(resolveNote);
 const obsidian = createObsidian({
   notes: data.notes,
   icons: { ...data.icons, ...data.pluginIcons },
-  lang: new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh",
+  lang: EN ? "en" : "zh",
   notice: (m) => notice(m),
   resolve: resolveNote,
   onFileChange: (path, src, fm) => {
@@ -234,9 +240,31 @@ const obsidian = createObsidian({
   showMarkdown: (path) => { const n = data.notes.find((x) => x.path === path); if (n) { if (current !== n.id) noteShown(n); void showReading(n); } },
   mountView: (el) => mountPluginView(el),
   fileOpened: (path) => { const n = data.notes.find((x) => x.path === path); if (n && current !== n.id) noteShown(n); },
+  paneMenu: (menu, path) => addDownloadItem(menu, path),
   openPath: (path) => { const n = data.notes.find((x) => x.path === path); if (n) openNote(n.id); },
 });
+// "Download this note": the note as it is now in this tab, edits included
+function downloadNote(path: string) {
+  const n = data.notes.find((x) => x.path === path);
+  if (!n) return;
+  const url = URL.createObjectURL(new Blob([n.src], { type: "text/markdown;charset=utf-8" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: path.split("/").pop()! });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+type MenuLike = Parameters<NonNullable<Parameters<typeof createObsidian>[0]["paneMenu"]>>[0];
+function addDownloadItem(menu: MenuLike, path: string) {
+  menu.addItem((item) => { item.setTitle(EN ? "Download this note" : "下载这篇笔记"); item.setIcon("download"); item.setSection("demo"); item.onClick(() => downloadNote(path)); });
+}
 const mdLeaf = document.querySelector<HTMLElement>('.mod-root .workspace-leaf-content[data-type="markdown"]')!;
+// The Markdown view's own "More options" menu
+mdLeaf.querySelector<HTMLElement>(".view-action.mod-keep")!.addEventListener("click", (e) => {
+  const n = current ? byId.get(current) : null;
+  if (!n) return;
+  const menu = new (obsidian.module.Menu as unknown as new () => MenuLike & { showAtMouseEvent(e: MouseEvent): void })();
+  addDownloadItem(menu, n.path);
+  menu.showAtMouseEvent(e);
+});
 function mountPluginView(el: HTMLElement | null) {
   mdLeaf.hidden = !!el;
   mdLeaf.parentElement!.querySelectorAll(":scope > .workspace-leaf-content:not([data-type=markdown])").forEach((x) => x !== el && x.remove());
@@ -262,7 +290,7 @@ function runPlugins(n: Note) {
   const sections = [...document.querySelectorAll<HTMLElement>("#sizer > [data-line-start]")];
   obsidian.postProcess(sections, n.path, view);
 }
-Promise.all(data.plugins.map((p) => obsidian.loadPlugin(p).catch((e) => console.warn(`plugin ${p.id} failed`, e))))
+Promise.all([...data.plugins.map((p) => obsidian.loadPlugin(p).catch((e) => console.warn(`plugin ${p.id} failed`, e))), obsidian.mathReady])
   .then(() => { pluginsReady = true; if (current) void obsidian.openFile(byId.get(current)!.path); });
 
 function syncNav() {
@@ -280,8 +308,57 @@ async function noteHtml(n: Note): Promise<string> {
   const resolve = (t: string) => { const id = resolveNote(t); return id ? byId.get(id)! : null; };
   return render(n.src, { ...data.icons, ...data.pluginIcons }, resolve, asset).html;
 }
+// ---------- source mode (the pencil button / ⌘E): the note's Markdown in CodeMirror ----------
+let sourceMode = false;
+let source: SourceView | null = null;
+let sourceTimer = 0;
+function showSource(n: Note) {
+  source?.destroy();
+  const content = mdLeaf.querySelector<HTMLElement>(":scope > .view-content")!;
+  source = createSourceView(n.src, (text) => {
+    clearTimeout(sourceTimer);
+    sourceTimer = window.setTimeout(() => {
+      const f = obsidian.app.vault.getAbstractFileByPath(n.path);
+      if (f) void obsidian.app.vault.modify(f as never, text);
+    }, 300);
+  });
+  content.appendChild(source.el);
+}
+function syncModeButton() {
+  const b = mdLeaf.querySelector<HTMLElement>("[data-action=toggle-source]")!;
+  b.innerHTML = sourceMode ? data.icons["book-open"] : data.icons.pencil;
+  b.setAttribute("aria-label", EN ? (sourceMode ? "Switch to reading view (⌘E)" : "Switch to editing view (⌘E)") : (sourceMode ? "切换到阅读视图（⌘E）" : "切换到编辑视图（⌘E）"));
+  mdLeaf.dataset.mode = sourceMode ? "source" : "preview";
+}
+function toggleSource() {
+  const n = current ? byId.get(current) : null;
+  if (!n || !mdLeaf.isConnected || mdLeaf.hidden) return;
+  if (sourceMode && source) {
+    // flush a pending edit before rendering
+    clearTimeout(sourceTimer);
+    const text = source.view.state.doc.toString();
+    const f = obsidian.app.vault.getAbstractFileByPath(n.path);
+    if (f && text !== n.src) void obsidian.app.vault.modify(f as never, text);
+  }
+  sourceMode = !sourceMode;
+  syncModeButton();
+  void showReading(n);
+  if (sourceMode) source?.view.focus();
+}
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "e") { e.preventDefault(); toggleSource(); }
+});
+
 let readingSeq = 0;
 async function showReading(n: Note) {
+  if (sourceMode) {
+    ++readingSeq;
+    mdLeaf.querySelector<HTMLElement>(".markdown-reading-view")!.hidden = true;
+    showSource(n);
+    return;
+  }
+  source?.destroy(); source = null;
+  mdLeaf.querySelector<HTMLElement>(".markdown-reading-view")!.hidden = false;
   const seq = ++readingSeq;
   const html = await noteHtml(n);
   if (seq !== readingSeq) return;
@@ -301,6 +378,7 @@ function openNote(id: string, push = true) {
 function noteShown(n: Note, push = true) {
   const id = n.id;
   current = id;
+  if (window.parent !== window) window.parent.postMessage({ gogogaDemo: "note", path: n.path }, location.origin);
   $("#tab-title").textContent = n.title;
   const parts = n.folder ? n.folder.split("/") : [];
   $("#view-parent").innerHTML = parts.map((p) => `<span class="view-header-breadcrumb">${esc(p)}</span><span class="view-header-breadcrumb-separator">/</span>`).join("");
@@ -360,6 +438,8 @@ if (window.innerWidth < 1480) right.classList.add("is-collapsed");
 const params = new URLSearchParams(location.search);
 if (params.get("left")) { left.style.width = params.get("left") + "px"; left.classList.remove("is-collapsed"); }
 if (params.get("right")) { right.style.width = params.get("right") + "px"; right.classList.remove("is-collapsed"); }
+if (params.get("nav") === "0") left.classList.add("is-collapsed");
+if (params.get("hint") === "0") $("#demo-hint").hidden = true;
 if (params.get("clean")) { $("#demo-dock").hidden = true; $("#demo-hint").hidden = true; }
 // Embedded on the English site: translate the demo's own controls (the notes stay Chinese).
 if (params.get("lang") === "en") {
@@ -383,6 +463,7 @@ function notice(text: string) {
 document.addEventListener("click", (e) => {
   const t = e.target as HTMLElement;
   const act = t.closest<HTMLElement>("[data-action]")?.dataset.action;
+  if (act === "toggle-source") return toggleSource();
   if (act === "toggle-left") return toggleLeft();
   if (act === "toggle-right") return toggleRight();
   if (act === "close-drawer") return closeDrawer();

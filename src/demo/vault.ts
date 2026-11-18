@@ -31,8 +31,37 @@ const walk = (dir: string): string[] =>
 
 const encode = (rel: string) => URL_BASE + rel.split("/").map(encodeURIComponent).join("/");
 
+// Plugins' example notes (synced from their repos' examples/ by scripts/sync.mjs) join the vault in
+// a folder of their own, e.g. 脑图示例/, so a plugin page can open them in the demo.
+function exampleFiles(taken: Set<string>, only?: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const dataFile = path.join(process.cwd(), "src", "generated", "data.json");
+  if (!fs.existsSync(dataFile)) return out;
+  const data = JSON.parse(fs.readFileSync(dataFile, "utf8")) as { items: { id: string; version: string; examples?: { folder: string; files: { name: string }[] } | null }[] };
+  for (const it of data.items) {
+    if (!it.examples || (only && it.id !== only)) continue;
+    const dir = path.join(process.cwd(), "public", "downloads", it.id, it.version, "examples");
+    for (const f of it.examples.files) {
+      if (f.name === "README.md" || !/\.md$/.test(f.name)) continue;
+      if (taken.has(path.basename(f.name, ".md"))) continue; // the demo vault already has a note by that name
+      out.set(`${it.examples.folder}/${f.name}`, path.join(dir, f.name));
+    }
+  }
+  return out;
+}
+
+/** The example notes of one plugin that are in the demo vault (paths in the vault), for its page's tabs. */
+export function demoExamples(itemId: string): { path: string; title: string }[] {
+  const own = walk(ROOT).map((f) => path.relative(ROOT, f).split(path.sep).join("/"));
+  const taken = new Set(own.filter((f) => f.endsWith(".md")).map((f) => path.basename(f, ".md")));
+  return [...exampleFiles(taken, itemId).keys()].map((p) => ({ path: p, title: path.basename(p, ".md") }));
+}
+
 export function loadVault() {
-  const files = walk(ROOT).map((f) => path.relative(ROOT, f).split(path.sep).join("/")).sort((a, b) => a.localeCompare(b, "zh"));
+  const own = walk(ROOT).map((f) => path.relative(ROOT, f).split(path.sep).join("/"));
+  const extra = exampleFiles(new Set(own.filter((f) => f.endsWith(".md")).map((f) => path.basename(f, ".md"))));
+  const abs = (rel: string) => extra.get(rel) ?? path.join(ROOT, rel);
+  const files = [...own, ...extra.keys()].sort((a, b) => a.localeCompare(b, "zh"));
   const mdFiles = files.filter((f) => f.endsWith(".md"));
   const assets = files.filter((f) => IMAGE_EXT.test(f));
 
@@ -47,7 +76,7 @@ export function loadVault() {
   };
 
   const notes: Note[] = refs.map((r) => {
-    const src = fs.readFileSync(path.join(ROOT, r.path), "utf8");
+    const src = fs.readFileSync(abs(r.path), "utf8");
     const rendered = renderNote(src, resolve, asset);
     const fm = rendered.frontmatter;
     const fmTags = Array.isArray(fm.tags) ? (fm.tags as string[]).map(String) : fm.tags ? [String(fm.tags)] : [];

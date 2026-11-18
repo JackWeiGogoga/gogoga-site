@@ -451,3 +451,25 @@ a.card:hover { text-decoration: none; border-color: var(--border-strong); box-sh
 @media (max-width: 640px) { .demo-frame, .demo-frame.is-tall { height: 640px; border-radius: 10px; } }
 .theme-hero .demo-frame { border-radius: 12px 12px 0 0; border-bottom: 0; }
 .demo-hero .hero-note { margin-top: 14px; }
+
+/* Plugin page: the plugin's example notes in the live demo */
+.try { padding-top: 36px; }
+.try-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 16px; }
+.try-head h2 { margin: 0 0 6px; font-size: 20px; letter-spacing: -0.01em; }
+.try-head p { margin: 0; color: var(--text-muted); font-size: 14.5px; max-width: 46em; }
+.try-head .btn { flex: none; }
+.try-tabs { display: flex; gap: 4px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+.try-tabs button {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  border: 1px solid var(--border); background: var(--bg-raised); color: var(--text-muted);
+  font: inherit; font-size: 13.5px; font-weight: 550; padding: 6px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+}
+.try-tabs button svg { width: 15px; height: 15px; }
+.try-tabs button:hover { color: var(--text); border-color: var(--text-faint); }
+.try-tabs button[aria-pressed="true"] { color: var(--text); background: var(--bg-soft); border-color: var(--text-faint); }
+.try-foot { margin: 12px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.7; }
+.try-foot a { white-space: nowrap; }
+@media (max-width: 640px) {
+  .try-head { flex-direction: column; align-items: stretch; gap: 14px; }
+  .try-head .btn { justify-content: center; }
+}

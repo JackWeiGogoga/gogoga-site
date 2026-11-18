@@ -21,6 +21,8 @@ export interface ShimOptions {
   showMarkdown?(path: string): void;
   /** The main leaf now shows a plugin view (its containerEl), or null to go back to Markdown. */
   mountView?(el: HTMLElement | null): void;
+  /** Add the demo's own items to a view's "More options" menu. */
+  paneMenu?(menu: { addItem(cb: (item: { setTitle(t: string): unknown; setIcon(i: string): unknown; setSection(s: string): unknown; onClick(f: () => void): unknown }) => void): unknown }, path: string): void;
   /** The main leaf now shows this file (any view). */
   fileOpened?(path: string): void;
   /** A plugin asked to open a note (link click, new tab...). */
@@ -528,6 +530,8 @@ export function createObsidian(opts: ShimOptions) {
     metadataCache.trigger("changed", f, data, cacheOf(f.path));
   }
   const pageStore = new Map<string, unknown>();
+  let katexLib: typeof import("katex").default | null = null;
+  const mathReady = import("katex").then((m) => { katexLib = m.default; }).catch(() => undefined);
   const rootScope = new Scope();
   const app = {
     vault, workspace, metadataCache,
@@ -576,7 +580,13 @@ export function createObsidian(opts: ShimOptions) {
       this.titleParentEl = this.containerEl.querySelector(".view-header-title-parent")!;
       this.actionsEl = this.containerEl.querySelector(".view-actions")!;
       this.contentEl = this.containerEl.querySelector(".view-content")!;
-      this.actionsEl.querySelector("[data-pane-menu]")!.addEventListener("click", (e) => { const m = new Menu(); this.onPaneMenu(m, "more-options"); m.showAtMouseEvent(e as MouseEvent); });
+      this.actionsEl.querySelector("[data-pane-menu]")!.addEventListener("click", (e) => {
+        const m = new Menu();
+        const file = (this as unknown as { file?: TFile }).file;
+        if (file) opts.paneMenu?.(m, file.path);
+        this.onPaneMenu(m, "more-options");
+        m.showAtMouseEvent(e as MouseEvent);
+      });
     }
     getViewType() { return ""; }
     getDisplayText() { return ""; }
@@ -820,8 +830,14 @@ export function createObsidian(opts: ShimOptions) {
     moment: momentLite, requestUrl: (r: string | { url: string }) => fetch(typeof r === "string" ? r : r.url).then(async (x) => { const text = await x.text(); return { status: x.status, text, get json() { return JSON.parse(text); }, arrayBuffer: new TextEncoder().encode(text).buffer }; }),
     parseLinktext: (l: string) => { const i = l.indexOf("#"); return i < 0 ? { path: l, subpath: "" } : { path: l.slice(0, i), subpath: l.slice(i) }; },
     loadPrism: () => Promise.resolve((window as unknown as { Prism?: unknown }).Prism ?? { highlight: (c: string) => c.replace(/[&<>]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[m]!), languages: {} }),
-    loadMathJax: () => Promise.resolve(), finishRenderMath: () => Promise.resolve(),
-    renderMath: (src: string, display: boolean) => { const el = createEl(display ? "div" : "span", { cls: "math" }); el.textContent = src; return el; },
+    // Obsidian typesets with MathJax; the demo uses KaTeX (its CSS is already on the page), loaded once
+    loadMathJax: () => mathReady, finishRenderMath: () => Promise.resolve(),
+    renderMath: (src: string, display: boolean) => {
+      const el = createEl(display ? "div" : "span", { cls: `math ${display ? "math-block" : "math-inline"} is-loaded` });
+      if (katexLib) el.innerHTML = katexLib.renderToString(src, { throwOnError: false, displayMode: display });
+      else el.textContent = src;
+      return el;
+    },
     htmlToMarkdown: (h: string) => h, stringifyYaml: (o: unknown) => JSON.stringify(o), parseYaml: (y: string) => { try { return JSON.parse(y); } catch { return {}; } },
     Vault: Object, App: Object, Workspace: Object, MetadataCache: Object, Editor: Object, FileManager: Object,
     getIcon: (id: string) => { const svg = iconFor(id); if (!svg) return null; const t = document.createElement("template"); t.innerHTML = svg; return t.content.firstElementChild; },
@@ -881,11 +897,23 @@ export function createObsidian(opts: ShimOptions) {
       },
     });
     for (const el of sections) {
+      // Code blocks in a language a plugin claimed (```mindmap...): the plugin renders them instead
+      const pre = el.querySelector<HTMLElement>(":scope > pre[class*='language-']");
+      const lang = pre?.className.match(/language-(\S+)/)?.[1];
+      const fn = lang ? codeBlocks.get(lang) : undefined;
+      if (pre && lang && fn) {
+        const a = Number(el.dataset.lineStart), b = Number(el.dataset.lineEnd);
+        const lines = (source.get(path) ?? "").split("\n").slice(a + 1, b);
+        const block = createDiv({ cls: `block-language-${lang}` });
+        pre.replaceWith(block);
+        try { void fn(lines.join("\n"), block, ctx(el)); } catch (e) { console.warn("code block processor failed", e); }
+        continue;
+      }
       for (const p of postProcessors) {
         try { void p.fn(el, ctx(el)); } catch (e) { console.warn("post processor failed", e); }
       }
     }
   }
 
-  return { app, module, loadPlugin, postProcess, codeBlocks, views, Component, source, openFile, mainLeaf };
+  return { app, module, loadPlugin, postProcess, codeBlocks, views, Component, source, openFile, mainLeaf, mathReady };
 }

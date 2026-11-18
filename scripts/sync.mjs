@@ -84,6 +84,36 @@ function makeZip(zipPath, stageDir, entries, mtime) {
   execFileSync("zip", ["-X", "-q", "-D", zipPath, ...all], { cwd: stageDir, env: { ...process.env, TZ: "UTC" } });
 }
 
+// Same, written by Python's zipfile: it flags non-ASCII names as UTF-8, which Info-ZIP doesn't
+// (macOS's build) or can't (the server's), so Chinese file names open right on Windows too.
+const PY_ZIP = `
+import os, sys, zipfile
+out, stage, stamp, *entries = sys.argv[1:]
+dt = (int(stamp[0:4]), int(stamp[4:6]), int(stamp[6:8]), int(stamp[8:10]), int(stamp[10:12]), 0)
+names = []
+for e in entries:
+    names.append(e)
+    for root, dirs, files in os.walk(os.path.join(stage, e)):
+        dirs.sort()
+        rel = os.path.relpath(root, stage)
+        names += [os.path.join(rel, d) for d in dirs] + [os.path.join(rel, f) for f in sorted(files)]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for n in sorted(set(names)):
+        full = os.path.join(stage, n)
+        isdir = os.path.isdir(full)
+        info = zipfile.ZipInfo(n + ("/" if isdir else ""), dt)
+        info.external_attr = ((0o40755 if isdir else 0o100644) << 16) | (0x10 if isdir else 0)
+        info.create_system = 3
+        info.compress_type = zipfile.ZIP_STORED if isdir else zipfile.ZIP_DEFLATED
+        z.writestr(info, b"" if isdir else open(full, "rb").read())
+`;
+function makeZipUtf8(zipPath, stageDir, entries, mtime) {
+  const stamp = mtime.toISOString().replace(/[-:T]/g, "").slice(0, 12);
+  fs.rmSync(zipPath, { force: true });
+  fs.mkdirSync(path.dirname(zipPath), { recursive: true });
+  execFileSync("python3", ["-c", PY_ZIP, zipPath, stageDir, stamp, ...entries]);
+}
+
 // ---------- Markdown ----------
 
 // Site path of each repo: the theme has its own page, plugins live under /plugins/<id>/.
@@ -228,6 +258,37 @@ for (const item of catalog.items) {
   makeZip(path.join(outDir, zipName), stage, [folder], published);
   const zipBuf = fs.readFileSync(path.join(outDir, zipName));
 
+  // Example notes (the repo's examples/ folder at the released tag): shown in the demo vault on
+  // the plugin page, downloadable one by one and as a zip that drops straight into a vault.
+  let examples = null;
+  const listFile = path.join(dir, "examples.json");
+  let list = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, "utf8")) : null;
+  if (!list) {
+    list = await get(`https://api.github.com/repos/${OWNER}/${item.repo}/contents/examples?ref=${encodeURIComponent(tag)}`, { json: true, optional: true });
+    list = Array.isArray(list) ? list.filter((f) => f.type === "file").map((f) => f.name).sort() : [];
+    fs.writeFileSync(listFile, JSON.stringify(list));
+  }
+  if (list.length) {
+    const exFolder = item.examplesFolder || `${manifest.name} 示例`;
+    const exStage = path.join(dir, "examples-stage");
+    fs.rmSync(exStage, { recursive: true, force: true });
+    fs.mkdirSync(path.join(exStage, exFolder), { recursive: true });
+    const exOut = path.join(outDir, "examples");
+    fs.rmSync(exOut, { recursive: true, force: true });
+    fs.mkdirSync(exOut, { recursive: true });
+    const files = [];
+    for (const name of list) {
+      const buf = await cached(path.join(dir, "examples", name), raw(`examples/${name}`));
+      fs.writeFileSync(path.join(exStage, exFolder, name), buf);
+      fs.writeFileSync(path.join(exOut, name), buf);
+      files.push({ name, url: `/downloads/${item.id}/${version}/examples/${encodeURIComponent(name)}`, size: buf.length });
+    }
+    const exZip = `${item.id}-examples-${version}.zip`;
+    makeZipUtf8(path.join(outDir, exZip), exStage, [exFolder], published);
+    const exBuf = fs.readFileSync(path.join(outDir, exZip));
+    examples = { folder: exFolder, files, zip: { url: `/downloads/${item.id}/${version}/${exZip}`, name: exZip, size: exBuf.length, sha256: sha256(exBuf) } };
+  }
+
   const readme = {};
   for (const [lang, f] of [["zh", "README.zh-CN.md"], ["en", "README.md"]]) {
     let md = stripReadme(docs[f] || docs["README.md"]);
@@ -252,6 +313,7 @@ for (const item of catalog.items) {
       name, url: `${base}/${name}`, size: assets[name].length, sha256: sha256(assets[name]),
     })),
     readme,
+    examples,
     changelog: { zh: parseChangelog(docs["CHANGELOG.zh-CN.md"]), en: parseChangelog(docs["CHANGELOG.md"]) },
   });
   console.log(version);
