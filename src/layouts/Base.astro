@@ -48,6 +48,9 @@ const nav = [
         if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
       } catch {}
     </script>
+    <!-- Umami (self-hosted, no cookies), proxied same-origin by openresty; dashboard at stats.gogoga.top.
+         data-domains keeps local previews out of the numbers. /demo/ is left out: it is mostly an iframe here. -->
+    <script is:inline defer src="/u.js" data-website-id="d17e26d4-22ba-4a88-9ebf-b1451d6fe115" data-domains="obsidian.gogoga.top"></script>
   </head>
   <body>
     <header class="site-header">

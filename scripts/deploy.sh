@@ -8,7 +8,7 @@ HOST=${DEPLOY_HOST:-rn}
 SRC=/opt/gogoga-site
 
 rsync -a --no-owner --no-group --delete \
-  --exclude /.git/ --exclude /node_modules/ --exclude /dist/ --exclude /.cache/ --exclude /.astro/ \
+  --exclude /.git/ --exclude /.secrets/ --exclude /node_modules/ --exclude /dist/ --exclude /.cache/ --exclude /.astro/ \
   --exclude /public/downloads/ --exclude /public/__ref/ --exclude /public/media/ --exclude /public/api/ --exclude /src/generated/ \
   ./ "$HOST:$SRC/"
 ssh "$HOST" "cd $SRC && export PATH=/opt/node/bin:\$PATH COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \

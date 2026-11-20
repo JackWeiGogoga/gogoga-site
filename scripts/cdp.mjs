@@ -46,6 +46,8 @@ const evaluate = async (expr) => {
 
 await send("Emulation.setDeviceMetricsOverride", { width: +w, height: +h, deviceScaleFactor: 2, mobile: !!mobile });
 if (mobile) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+// UA=... overrides the user agent (Umami drops "HeadlessChrome" visits as bots).
+if (process.env.UA) await send("Emulation.setUserAgentOverride", { userAgent: process.env.UA });
 await send("Page.enable");
 await send("Page.navigate", { url });
 await sleep(4000);

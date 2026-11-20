@@ -9,3 +9,4 @@ src/generated/
 .DS_Store
 public/__ref/
 .impeccable/hook.cache.json
+.secrets/
