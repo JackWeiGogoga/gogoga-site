@@ -24,6 +24,7 @@ const zh = lang === "zh";
         <p class="muted">{theme.tagline[lang]}</p>
         <dl class="facts" style="max-width:360px">
           <dt>{s.colDate}</dt><dd>{date(theme.published)}</dd>
+          <div class="dl-row" data-dl={theme.id} hidden><dt>{zh ? "下载量" : "Downloads"}</dt><dd data-dl-n></dd></div>
           <dt>{s.license}</dt><dd>{theme.license}</dd>
           <dt>SHA-256</dt><dd><button class="copy hash" type="button" data-copy={theme.zip.sha256} data-done={s.copied} title={theme.zip.sha256}>{theme.zip.sha256.slice(0, 16)}…</button></dd>
         </dl>
@@ -67,7 +68,7 @@ const zh = lang === "zh";
                 <span class="glyph"><Icon name={i.icon} /></span>
                 <div>
                   <a href={href(lang, `/plugins/${i.id}/`)}>{i.name}</a>
-                  <div class="faint" style="font-size:12.5px">{i.market ? s.market : s.notMarket}</div>
+                  <div class="faint" style="font-size:12.5px">{i.market ? s.market : s.notMarket}<span data-dl={i.id} hidden> · <span data-dl-n></span>{zh ? " 次下载" : " downloads"}</span></div>
                 </div>
               </div>
             </td>

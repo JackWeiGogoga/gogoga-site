@@ -48,6 +48,29 @@ const nav = [
         if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
       } catch {}
     </script>
+    <script is:inline>
+      // Download counts ([data-dl]="<id>", number into [data-dl-n]) from /api/downloads.json,
+      // written hourly on the server by scripts/download-counts.py. Stays hidden if it can't load.
+      addEventListener("DOMContentLoaded", () => {
+        const els = document.querySelectorAll("[data-dl]");
+        if (!els.length) return;
+        fetch("/api/downloads.json").then((r) => (r.ok ? r.json() : null)).then((d) => {
+          if (!d) return;
+          const zh = document.documentElement.lang.startsWith("zh");
+          const nf = new Intl.NumberFormat(zh ? "zh-CN" : "en");
+          for (const el of els) {
+            const c = d.items[el.dataset.dl];
+            if (!c) continue;
+            (el.querySelector("[data-dl-n]") || el).textContent = nf.format(c.total);
+            const m = nf.format(c.market), s = nf.format(c.site);
+            el.title = c.marketSource === "obsidian"
+              ? (zh ? `插件市场 ${m}（每天更新）+ 官网 ${s}（每小时更新）` : `Obsidian marketplace ${m} (updated daily) + this site ${s} (updated hourly)`)
+              : (zh ? `GitHub ${m} + 官网 ${s}，每小时更新` : `GitHub ${m} + this site ${s}, updated hourly`);
+            el.hidden = false;
+          }
+        }).catch(() => {});
+      });
+    </script>
     <!-- Umami (self-hosted, no cookies), proxied same-origin by openresty; dashboard at stats.gogoga.top.
          data-domains keeps local previews out of the numbers. /demo/ is left out: it is mostly an iframe here. -->
     <script is:inline defer src="/u.js" data-website-id="d17e26d4-22ba-4a88-9ebf-b1451d6fe115" data-domains="obsidian.gogoga.top"></script>

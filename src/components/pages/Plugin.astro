@@ -85,6 +85,7 @@ tabs.sort((a, b) => order(a) - order(b));
         <dl class="facts">
           <dt>{s.version}</dt><dd>{item.version}</dd>
           <dt>{s.updated}</dt><dd>{date(item.published)}</dd>
+          <div class="dl-row" data-dl={item.id} hidden><dt>{zh ? "下载量" : "Downloads"}</dt><dd data-dl-n></dd></div>
           {item.minAppVersion && <><dt>{s.minApp}</dt><dd>{item.minAppVersion}</dd></>}
           <dt>{s.license}</dt><dd>{item.license}</dd>
           <dt>{s.source}</dt><dd><a href={item.github} target="_blank" rel="noopener">GitHub</a></dd>

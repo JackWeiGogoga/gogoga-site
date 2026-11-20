@@ -95,6 +95,7 @@ const options = zh
       <div class="badges">
         <span class="badge badge-accent">v{theme.version}</span>
         <span class="badge badge-ok"><Icon name="storefront" />{s.themeMarket}</span>
+        <span class="badge" data-dl={theme.id} hidden><Icon name="download-simple" /><span data-dl-n></span>{zh ? " 次下载" : " downloads"}</span>
         <span class="badge">{s.updated} {date(theme.published)}</span>
         <span class="badge">{theme.license}</span>
       </div>
