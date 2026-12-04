@@ -161,7 +161,9 @@ async function mirrorImages(md, item, tag) {
     } else continue; // third-party image: leave as is
     const name = decodeURIComponent(src.split("/").slice(6).join("-"));
     const file = path.join(media, name);
-    const buf = await cached(path.join(CACHE, item.id, tag, "media", name), src, { optional: true });
+    const rel = src.split("/").slice(6).join("/");
+    const local = tag === "local" && path.join(LOCAL[item.id], decodeURIComponent(rel));
+    const buf = local ? (fs.existsSync(local) ? fs.readFileSync(local) : null) : await cached(path.join(CACHE, item.id, tag, "media", name), src, { optional: true });
     if (!buf) { console.warn(`  ! image missing: ${src}`); continue; }
     fs.mkdirSync(media, { recursive: true });
     fs.writeFileSync(file, buf);
@@ -215,6 +217,50 @@ function parseChangelog(md) {
   return versions.map((v) => ({ version: v.version, date: v.date, html: render(v.md.join("\n").replace(/^### /gm, "#### ").trim()) }));
 }
 
+// Docs (README, its images, examples/) normally come from the release tag, since they describe the
+// released version. When everything pushed after the tag only touches docs, the latest commit is
+// used instead, so screenshots and example notes can go live without a plugin release.
+const DOCS_ONLY = /^(README(\.zh-CN)?\.md|CHANGELOG(\.zh-CN)?\.md|docs\/|examples\/)/;
+// Local preview of docs not pushed yet: DOCS_FROM=gogoga-table=../plugins/gogoga-table,... reads
+// README, its images and examples/ from that working tree (never used on the server).
+const LOCAL = Object.fromEntries((process.env.DOCS_FROM || "").split(",").filter(Boolean).map((x) => {
+  const [id, dir] = x.split("=");
+  return [id, path.resolve(dir)];
+}));
+function localDocs(item) {
+  const src = LOCAL[item.id];
+  const ddir = path.join(CACHE, item.id, "ref-local");
+  fs.rmSync(ddir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(ddir, "docs"), { recursive: true });
+  for (const f of ["README.md", "README.zh-CN.md"]) if (fs.existsSync(path.join(src, f))) fs.copyFileSync(path.join(src, f), path.join(ddir, "docs", f));
+  const ex = path.join(src, "examples");
+  const list = fs.existsSync(ex) ? fs.readdirSync(ex, { withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith(".")).map((e) => e.name).sort() : [];
+  if (list.length) fs.cpSync(ex, path.join(ddir, "examples"), { recursive: true });
+  fs.writeFileSync(path.join(ddir, "examples.json"), JSON.stringify(list));
+  return ddir;
+}
+async function docsRef(item, tag) {
+  if (LOCAL[item.id]) return "local";
+  let out = "";
+  try {
+    out = execFileSync("git", ["ls-remote", `https://github.com/${OWNER}/${item.repo}`, "HEAD", `refs/tags/${tag}`, `refs/tags/${tag}^{}`], { encoding: "utf8", timeout: 60_000 });
+  } catch { return tag; }
+  const refs = Object.fromEntries(out.trim().split("\n").filter(Boolean).map((l) => l.split("\t").reverse()));
+  const head = refs.HEAD, at = refs[`refs/tags/${tag}^{}`] || refs[`refs/tags/${tag}`];
+  if (!head || !at || head === at) return tag;
+  const file = path.join(CACHE, item.id, `compare-${at.slice(0, 12)}-${head.slice(0, 12)}.json`);
+  let files;
+  if (fs.existsSync(file)) files = JSON.parse(fs.readFileSync(file, "utf8"));
+  else {
+    const cmp = await get(`https://api.github.com/repos/${OWNER}/${item.repo}/compare/${at}...${head}`, { json: true, optional: true });
+    if (!cmp || cmp.status !== "ahead" || !Array.isArray(cmp.files) || cmp.files.length >= 300) return tag;
+    files = cmp.files.map((f) => f.filename);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(files));
+  }
+  return files.every((f) => DOCS_ONLY.test(f)) ? head : tag;
+}
+
 // ---------- main ----------
 
 const items = [];
@@ -229,13 +275,16 @@ for (const item of catalog.items) {
   }
   const manifest = JSON.parse(assets["manifest.json"].toString("utf8"));
   const version = manifest.version;
-  const raw = (f) => `https://raw.githubusercontent.com/${OWNER}/${item.repo}/${tag}/${f}`;
+  const raw = (f, ref = tag) => `https://raw.githubusercontent.com/${OWNER}/${item.repo}/${ref}/${f}`;
   const license = await cached(path.join(dir, "LICENSE"), raw("LICENSE"), { optional: true });
+  const dref = await docsRef(item, tag);
+  const ddir = dref === tag ? dir : dref === "local" ? localDocs(item) : path.join(CACHE, item.id, `ref-${dref}`);
+  if (dref !== tag) process.stdout.write(`docs @${dref.slice(0, 7)} … `);
   const docs = {};
   // READMEs describe the released version, so they come from the tag. Changelogs come from the
   // default branch: some repos only gained one after their last tag, and "Unreleased" is skipped.
   for (const f of ["README.md", "README.zh-CN.md"]) {
-    const b = await cached(path.join(dir, "docs", f), raw(f), { optional: true });
+    const b = await cached(path.join(ddir, "docs", f), raw(f, dref), { optional: true });
     docs[f] = b ? b.toString("utf8") : "";
   }
   for (const f of ["CHANGELOG.md", "CHANGELOG.zh-CN.md"]) {
@@ -261,10 +310,10 @@ for (const item of catalog.items) {
   // Example notes (the repo's examples/ folder at the released tag): shown in the demo vault on
   // the plugin page, downloadable one by one and as a zip that drops straight into a vault.
   let examples = null;
-  const listFile = path.join(dir, "examples.json");
+  const listFile = path.join(ddir, "examples.json");
   let list = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, "utf8")) : null;
   if (!list) {
-    list = await get(`https://api.github.com/repos/${OWNER}/${item.repo}/contents/examples?ref=${encodeURIComponent(tag)}`, { json: true, optional: true });
+    list = await get(`https://api.github.com/repos/${OWNER}/${item.repo}/contents/examples?ref=${encodeURIComponent(dref)}`, { json: true, optional: true });
     list = Array.isArray(list) ? list.filter((f) => f.type === "file").map((f) => f.name).sort() : [];
     fs.writeFileSync(listFile, JSON.stringify(list));
   }
@@ -273,17 +322,19 @@ for (const item of catalog.items) {
     const exStage = path.join(dir, "examples-stage");
     fs.rmSync(exStage, { recursive: true, force: true });
     fs.mkdirSync(path.join(exStage, exFolder), { recursive: true });
-    const exOut = path.join(outDir, "examples");
+    // Downloads are never overwritten on the server, so examples taken from a later commit get their own folder.
+    const sfx = dref === tag ? "" : `-${dref.slice(0, 7)}`;
+    const exOut = path.join(outDir, `examples${sfx}`);
     fs.rmSync(exOut, { recursive: true, force: true });
     fs.mkdirSync(exOut, { recursive: true });
     const files = [];
     for (const name of list) {
-      const buf = await cached(path.join(dir, "examples", name), raw(`examples/${name}`));
+      const buf = await cached(path.join(ddir, "examples", name), raw(`examples/${encodeURIComponent(name)}`, dref));
       fs.writeFileSync(path.join(exStage, exFolder, name), buf);
       fs.writeFileSync(path.join(exOut, name), buf);
-      files.push({ name, url: `/downloads/${item.id}/${version}/examples/${encodeURIComponent(name)}`, size: buf.length });
+      files.push({ name, url: `/downloads/${item.id}/${version}/examples${sfx}/${encodeURIComponent(name)}`, size: buf.length });
     }
-    const exZip = `${item.id}-examples-${version}.zip`;
+    const exZip = `${item.id}-examples-${version}${sfx}.zip`;
     makeZipUtf8(path.join(outDir, exZip), exStage, [exFolder], published);
     const exBuf = fs.readFileSync(path.join(outDir, exZip));
     examples = { folder: exFolder, files, zip: { url: `/downloads/${item.id}/${version}/${exZip}`, name: exZip, size: exBuf.length, sha256: sha256(exBuf) } };
@@ -292,7 +343,7 @@ for (const item of catalog.items) {
   const readme = {};
   for (const [lang, f] of [["zh", "README.zh-CN.md"], ["en", "README.md"]]) {
     let md = stripReadme(docs[f] || docs["README.md"]);
-    md = await mirrorImages(md, item, tag);
+    md = await mirrorImages(md, item, dref);
     readme[lang] = render(rewriteLinks(md, lang));
   }
 

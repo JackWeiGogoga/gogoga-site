@@ -24,12 +24,16 @@ const svgUri = (id: string) => `url("data:image/svg+xml,${encodeURIComponent(ico
 
 // Plugins that run for real in the demo: the released main.js + styles.css, loaded through a small
 // stand-in for Obsidian's API (src/demo/obsidian-shim.ts).
-const DEMO_PLUGINS = ["gogoga-outline", "gogoga-table", "gogoga-mindmap"];
+const DEMO_PLUGINS = ["gogoga-outline", "gogoga-table", "gogoga-mindmap", "gogoga-image"];
+// Loaded only with ?live=1 (its plugin page), where the editing view is Live Preview
+const LIVE_ONLY = new Set(["gogoga-image"]);
+// Their Live Preview editor extensions run in the editing view (the others render in reading view only)
+const LIVE_EDITOR = new Set(["gogoga-table", "gogoga-image"]);
 const plugins = DEMO_PLUGINS.map((id) => {
   const it = byId(id);
   const url = (name: string) => it.files.find((f) => f.name === name)?.url;
   const code = fs.readFileSync(path.join(process.cwd(), ".cache", id, it.tag, "assets", "main.js"), "utf8");
-  return { id, main: url("main.js")!, css: url("styles.css"), manifest: { id, name: it.name, version: it.version }, code };
+  return { id, main: url("main.js")!, css: url("styles.css"), manifest: { id, name: it.name, version: it.version }, code, liveOnly: LIVE_ONLY.has(id) || undefined, liveEditor: LIVE_EDITOR.has(id) || undefined };
 });
 const pluginIcons = Object.assign({}, ...plugins.map((p) => iconsUsedBy(p.code)));
 const meta = vault.notes.map(({ html, ...n }) => n);
@@ -37,7 +41,12 @@ const data = {
   start: START, notes: meta, root: vault.root, tags: vault.tags, icons, pluginIcons, assets: vault.assets,
   plugins: plugins.map(({ code, ...p }) => p),
   // Demo settings for the plugins (their data.json): show the format bar so editing a cell shows it off
-  pluginData: { "gogoga-table": { formatBar: true } },
+  pluginData: {
+    "gogoga-table": { formatBar: true, whatsNew: false },
+    "gogoga-mindmap": { whatsNew: false },
+    // no thumbnail cache, no conflict check, no downloading web images (other sites block it)
+    "gogoga-image": { thumbs: false, conflictCheck: false, localize: false, lastSeenVersion: byId("gogoga-image").version },
+  },
 };
 ---
 <!doctype html>

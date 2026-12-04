@@ -10,6 +10,8 @@ import { renderLite } from "./md-lite";
 export interface ShimNote { id: string; path: string; title: string; src: string; frontmatter?: Record<string, unknown> }
 export interface ShimOptions {
   notes: ShimNote[];
+  /** Images in the vault (path in the vault, URL they're served at). */
+  assets?: { path: string; url: string }[];
   icons: Record<string, string>;
   lang: "zh" | "en";
   notice(message: string): void;
@@ -29,6 +31,8 @@ export interface ShimOptions {
   openPath?(path: string): void;
   /** Per-plugin saved settings (stand-in for data.json). */
   pluginData?: Record<string, unknown>;
+  /** Images were added, changed or removed (crop, annotate, paste). */
+  onAssetsChange?(): void;
 }
 
 // ---------- Obsidian's DOM helpers ----------
@@ -53,6 +57,8 @@ function installDomHelpers() {
   if (P.createDiv) return;
   const EP = Element.prototype as unknown as Record<string, unknown>;
   const NP = Node.prototype as unknown as Record<string, unknown>;
+  // The demo has one window, so a node never moves to another: nothing to call back
+  NP.onWindowMigrated = function () { return () => {}; };
   const make = (doc: Document, tag: string, o?: DomInfo | string, cb?: (el: HTMLElement) => void) => applyInfo(doc.createElement(tag), o, cb);
   NP.createEl = function (this: Node, tag: string, o?: DomInfo | string, cb?: (el: HTMLElement) => void) {
     const el = make(this.ownerDocument || document, tag, o, cb);
@@ -181,7 +187,24 @@ class TFile extends TAbstractFile {
 class TFolder extends TAbstractFile { children: TAbstractFile[] = []; isRoot() { return this.path === "/"; } }
 
 // ---------- misc API ----------
-class Notice { constructor(msg: string | DocumentFragment) { shimOptions?.notice(typeof msg === "string" ? msg : msg.textContent || ""); } setMessage() { return this; } hide() {} }
+/** Obsidian's notices: a stack in the top right, click to dismiss, duration 0 stays until hidden.
+    Messages can be fragments with buttons (an "Undo" in a saved notice). */
+class Notice {
+  noticeEl: HTMLElement; messageEl: HTMLElement; private timer = 0;
+  constructor(msg: string | DocumentFragment, duration = 4500) {
+    let box = document.querySelector<HTMLElement>("body > .notice-container");
+    if (!box) { box = document.createElement("div"); box.className = "notice-container"; document.body.appendChild(box); }
+    this.noticeEl = document.createElement("div"); this.noticeEl.className = "notice";
+    this.messageEl = this.noticeEl.appendChild(document.createElement("div")); this.messageEl.className = "notice-message";
+    this.setMessage(msg);
+    this.noticeEl.addEventListener("click", () => this.hide());
+    box.appendChild(this.noticeEl);
+    if (duration) this.timer = window.setTimeout(() => this.hide(), duration);
+  }
+  get containerEl() { return this.noticeEl; }
+  setMessage(msg: string | DocumentFragment) { this.messageEl.replaceChildren(msg); return this; }
+  hide() { clearTimeout(this.timer); this.noticeEl.remove(); }
+}
 class Scope { keys: { mods: string[]; key: string | null; fn: (e: KeyboardEvent, ctx: unknown) => unknown }[] = []; constructor(public parent?: Scope) {}
   register(mods: string[] | null, key: string | null, fn: (e: KeyboardEvent, ctx: unknown) => unknown) { const h = { mods: mods ?? [], key, fn }; this.keys.push(h); return h; }
   unregister(h: unknown) { this.keys = this.keys.filter((k) => k !== h); } }
@@ -200,17 +223,36 @@ class SettingStub {
   }
 }
 const chain = (): unknown => new Proxy(() => {}, { get: () => () => chain(), apply: () => chain() });
+/** The keymap's scope stack (set up by createObsidian), so modals take the keys while open. */
+let shimKeymap: { pushScope(s: Scope): void; popScope(s: Scope): void } | null = null;
 class Modal {
   containerEl = document.createElement("div"); modalEl = document.createElement("div"); titleEl = document.createElement("div"); contentEl = document.createElement("div"); scope = new Scope();
+  headerEl = document.createElement("div"); bgEl = document.createElement("div"); shouldRestoreSelection = false; private shown = false;
   constructor(public app: unknown) {
     this.containerEl.className = "modal-container mod-dim demo-modal";
-    this.modalEl.className = "modal"; this.titleEl.className = "modal-title"; this.contentEl.className = "modal-content";
-    this.containerEl.appendChild(this.modalEl); this.modalEl.append(this.titleEl, this.contentEl);
+    this.bgEl.className = "modal-bg";
+    this.modalEl.className = "modal"; this.headerEl.className = "modal-header"; this.titleEl.className = "modal-title"; this.contentEl.className = "modal-content";
+    const closeBtn = document.createElement("div");
+    closeBtn.className = "modal-close-button";
+    shimSetIcon?.(closeBtn, "x");
+    closeBtn.addEventListener("click", () => this.close());
+    this.headerEl.appendChild(this.titleEl);
+    this.containerEl.append(this.bgEl, this.modalEl); this.modalEl.append(closeBtn, this.headerEl, this.contentEl);
+    this.bgEl.addEventListener("click", () => this.close());
     this.containerEl.addEventListener("click", (e) => { if (e.target === this.containerEl) this.close(); });
+    // Like Obsidian: Esc closes unless a handler the modal registered itself took the key first
+    this.scope.register([], "Escape", () => { this.close(); return false; });
   }
-  open() { document.body.appendChild(this.containerEl); this.onOpen(); }
-  close() { this.containerEl.remove(); this.onClose(); }
+  open() {
+    if (this.shown) return;
+    this.shown = true;
+    // Obsidian's own Escape handler is the last resort: move it behind any the modal adds later
+    const esc = this.scope.keys.shift(); if (esc) this.scope.keys.push(esc);
+    document.body.appendChild(this.containerEl); shimKeymap?.pushScope(this.scope); this.onOpen();
+  }
+  close() { if (!this.shown) return; this.shown = false; shimKeymap?.popScope(this.scope); this.containerEl.remove(); this.onClose(); }
   setTitle(t: string) { this.titleEl.textContent = t; return this; }
+  setContent(c: string | DocumentFragment) { this.contentEl.replaceChildren(c); return this; }
   onOpen() {} onClose() {}
 }
 class PluginSettingTab { containerEl = document.createElement("div"); constructor(public app: unknown, public plugin: unknown) {} display() {} hide() {} }
@@ -447,12 +489,33 @@ export function createObsidian(opts: ShimOptions) {
   installDomHelpers();
   installTooltips();
   const files = new Map<string, TFile>(opts.notes.map((n) => [n.path, new TFile(n.path)]));
+  // Images: served from their URL until a plugin writes one (crop, annotate, paste); then from memory.
+  // A blob URL ends in "#" so a "?v=…" a plugin appends for cache busting lands in the fragment.
+  const assetUrl = new Map((opts.assets ?? []).map((a) => [a.path, a.url]));
+  for (const a of opts.assets ?? []) files.set(a.path, new TFile(a.path));
+  const blobs = new Map<string, string>();
+  const encPath = (p: string) => "/demo/vault/" + p.split("/").map(encodeURIComponent).join("/");
+  const resourceOf = (p: string) => blobs.get(p) ?? assetUrl.get(p) ?? encPath(p);
+  const putBlob = (p: string, data: ArrayBuffer | Blob) => {
+    const old = blobs.get(p);
+    if (old) URL.revokeObjectURL(old.replace(/#.*$/, ""));
+    const ext = p.split(".").pop()!.toLowerCase();
+    const type = ({ svg: "image/svg+xml", jpg: "image/jpeg", jpeg: "image/jpeg" } as Record<string, string>)[ext] ?? `image/${ext}`;
+    const blob = data instanceof Blob ? data : new Blob([data], { type });
+    blobs.set(p, URL.createObjectURL(blob) + "#");
+    const f = files.get(p); if (f) { f.stat = { ctime: f.stat.ctime || Date.now(), mtime: Date.now(), size: blob.size }; }
+  };
+  const readBlob = (p: string) => fetch(resourceOf(p)).then((r) => r.arrayBuffer());
+  /** Files plugins keep for themselves (settings caches, backups) under .obsidian: memory only */
+  const mem = new Map<string, string | ArrayBuffer>();
+  const IMAGE_FILE = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
   const source = new Map(opts.notes.map((n) => [n.path, n.src]));
   const postProcessors: { fn: (el: HTMLElement, ctx: unknown) => unknown; order: number }[] = [];
   const codeBlocks = new Map<string, (src: string, el: HTMLElement, ctx: unknown) => unknown>();
   const views = new Map<string, (leaf: unknown) => unknown>();
   const commands: Record<string, unknown> = {};
   const scopes: Scope[] = [];
+  const editorExtensions: { plugin: string; ext: unknown }[] = [];
 
   const iconFor = (id: string) => opts.icons[id.replace(/^lucide-/, "")] ?? null;
   const shimIcon = (id: string) => iconFor(id) ?? "";
@@ -490,23 +553,67 @@ export function createObsidian(opts: ShimOptions) {
     read: (f: TFile) => Promise.resolve(source.get(f.path) ?? ""),
     modify: (f: TFile, data: string) => { writeSource(f, data); return Promise.resolve(); },
     process: (f: TFile, fn: (d: string) => string) => { const next = fn(source.get(f.path) ?? ""); writeSource(f, next); return Promise.resolve(next); },
-    getResourcePath: (f: TFile) => "/demo/vault/" + f.path.split("/").map(encodeURIComponent).join("/"),
+    getResourcePath: (f: TFile) => resourceOf(f.path),
     getConfig: () => undefined,
+    configDir: ".obsidian",
     adapter: {
-      exists: (p: string) => Promise.resolve(source.has(p)),
-      read: (p: string) => Promise.resolve(source.get(p) ?? ""),
-      write: (p: string, d: string) => { source.set(p, d); return Promise.resolve(); },
-      stat: (p: string) => Promise.resolve(source.has(p) ? { type: "file", ctime: 0, mtime: 0, size: (source.get(p) ?? "").length } : null),
-      getResourcePath: (p: string) => "/demo/vault/" + p.split("/").map(encodeURIComponent).join("/"),
+      exists: (p: string) => Promise.resolve(source.has(p) || files.has(p) || mem.has(p)),
+      read: (p: string) => Promise.resolve(source.get(p) ?? (typeof mem.get(p) === "string" ? (mem.get(p) as string) : "")),
+      write: (p: string, d: string) => { if (source.has(p)) source.set(p, d); else mem.set(p, d); return Promise.resolve(); },
+      writeBinary: (p: string, d: ArrayBuffer) => { mem.set(p, d); return Promise.resolve(); },
+      readBinary: (p: string) => { const m = mem.get(p); return m instanceof ArrayBuffer ? Promise.resolve(m) : readBlob(p); },
+      remove: (p: string) => { mem.delete(p); return Promise.resolve(); },
+      rmdir: (p: string) => { for (const k of [...mem.keys()]) if (k.startsWith(p + "/")) mem.delete(k); return Promise.resolve(); },
+      mkdir: () => Promise.resolve(),
+      list: (dir: string) => {
+        const under = [...mem.keys()].filter((k) => k.startsWith(dir + "/"));
+        const filesIn = under.filter((k) => !k.slice(dir.length + 1).includes("/"));
+        const folders = [...new Set(under.filter((k) => k.slice(dir.length + 1).includes("/")).map((k) => dir + "/" + k.slice(dir.length + 1).split("/")[0]))];
+        return Promise.resolve({ files: filesIn, folders });
+      },
+      stat: (p: string) => Promise.resolve(source.has(p) ? { type: "file", ctime: 0, mtime: 0, size: (source.get(p) ?? "").length } : files.has(p) ? { type: "file", ...files.get(p)!.stat } : mem.has(p) ? { type: "file", ctime: 0, mtime: 0, size: 0 } : null),
+      getResourcePath: (p: string) => { const m = mem.get(p); return m instanceof ArrayBuffer ? URL.createObjectURL(new Blob([m])) + "#" : resourceOf(p); },
     },
     create: (p: string, d: string) => { const f = new TFile(p); files.set(p, f); source.set(p, d); fmOf.set(p, parseFrontmatter(d)); vault.trigger("create", f); return Promise.resolve(f); },
-    createBinary: () => { say("演示里不能保存附件", "Attachments can't be saved in the demo"); return Promise.reject(new Error("demo")); },
+    createBinary: (p: string, d: ArrayBuffer) => {
+      if (files.has(p)) return Promise.reject(new Error("File already exists."));
+      const f = new TFile(p); files.set(p, f); putBlob(p, d); f.stat.ctime = Date.now();
+      opts.onAssetsChange?.(); vault.trigger("create", f); return Promise.resolve(f);
+    },
+    modifyBinary: (f: TFile, d: ArrayBuffer) => { putBlob(f.path, d); opts.onAssetsChange?.(); vault.trigger("modify", f); return Promise.resolve(); },
     createFolder: () => Promise.resolve(),
-    readBinary: (f: TFile) => fetch(vault.getResourcePath(f)).then((r) => r.arrayBuffer()),
+    readBinary: (f: TFile) => readBlob(f.path),
+    delete: (f: TFile) => removeFile(f),
+    trash: (f: TFile) => removeFile(f),
+    rename: (f: TFile, to: string) => {
+      if (!IMAGE_FILE.test(f.path)) { say("演示里不能重命名笔记", "Renaming notes isn't available in the demo"); return Promise.reject(new Error("demo")); }
+      const old = f.path; const b = blobs.get(old); const u = assetUrl.get(old);
+      files.delete(old); blobs.delete(old); assetUrl.delete(old);
+      Object.assign(f, new TFile(to)); files.set(to, f);
+      if (b) blobs.set(to, b); else if (u) assetUrl.set(to, u);
+      opts.onAssetsChange?.(); vault.trigger("rename", f, old); return Promise.resolve();
+    },
   });
+  function removeFile(f: TFile) {
+    if (!IMAGE_FILE.test(f.path)) { say("演示里不能删除笔记", "Notes can't be deleted in the demo"); return Promise.reject(new Error("demo")); }
+    files.delete(f.path); blobs.delete(f.path); assetUrl.delete(f.path);
+    opts.onAssetsChange?.(); vault.trigger("delete", f); return Promise.resolve();
+  }
+  /** Image path for a link target written in a note (name, or path from the vault root) */
+  const imageFor = (link: string) => {
+    const t = decodeURIComponent(link.split("#")[0].split("|")[0]).replace(/^\.?\//, "");
+    if (!IMAGE_FILE.test(t)) return null;
+    if (files.has(t)) return files.get(t)!;
+    const name = t.split("/").pop()!;
+    for (const [p, f] of files) if (p === name || p.endsWith("/" + name)) return f;
+    return null;
+  };
   const metadataCache = Object.assign(new Events(), {
     fileToLinktext: (f: TFile) => f.basename,
-    getFirstLinkpathDest: (link: string) => { const id = opts.resolve(link); const n = opts.notes.find((x) => x.id === id); return n ? files.get(n.path) ?? null : null; },
+    getFirstLinkpathDest: (link: string) => {
+      const img = imageFor(link); if (img) return img;
+      const id = opts.resolve(link); const n = opts.notes.find((x) => x.id === id); return n ? files.get(n.path) ?? null : null;
+    },
     getFileCache: (f: TFile) => cacheOf(f?.path), getCache: (p: string) => cacheOf(p),
     getFirstLinkpathDestOrNull: () => null,
     getTags: () => { const out: Record<string, number> = {}; for (const s of source.values()) for (const m of s.matchAll(/(?:^|\s)#([\p{L}\p{N}_\-/]+)/gu)) out["#" + m[1]] = (out["#" + m[1]] || 0) + 1; return out; },
@@ -533,10 +640,12 @@ export function createObsidian(opts: ShimOptions) {
   let katexLib: typeof import("katex").default | null = null;
   const mathReady = import("katex").then((m) => { katexLib = m.default; }).catch(() => undefined);
   const rootScope = new Scope();
+  const keymap = { pushScope: (s: Scope) => { scopes.push(s); }, popScope: (s: Scope) => { const i = scopes.lastIndexOf(s); if (i >= 0) scopes.splice(i, 1); } };
+  shimKeymap = keymap;
   const app = {
     vault, workspace, metadataCache,
     scope: rootScope,
-    keymap: { pushScope: (s: Scope) => scopes.push(s), popScope: (s: Scope) => { const i = scopes.lastIndexOf(s); if (i >= 0) scopes.splice(i, 1); } },
+    keymap,
     commands: { commands, executeCommandById: (id: string) => { const c = commands[id] as { callback?: () => void } | undefined; c?.callback?.(); return !!c; } },
     // per page load, like the notes themselves: a reload starts the demo fresh
     loadLocalStorage: (k: string) => pageStore.get(k) ?? null,
@@ -550,9 +659,17 @@ export function createObsidian(opts: ShimOptions) {
         return Promise.resolve();
       },
       renameFile: () => { say("演示里不能重命名笔记", "Renaming notes isn't available in the demo"); return Promise.reject(new Error("demo")); },
-      getAvailablePathForAttachment: (name: string) => Promise.resolve("附件/" + name),
+      // Obsidian's default: next to the note; " 1", " 2" … when the name is taken
+      getAvailablePathForAttachment: (name: string, sourcePath?: string) => {
+        const dir = sourcePath?.includes("/") ? sourcePath.slice(0, sourcePath.lastIndexOf("/") + 1) : "";
+        const dot = name.lastIndexOf("."); const base = dot > 0 ? name.slice(0, dot) : name; const ext = dot > 0 ? name.slice(dot) : "";
+        let p = dir + name;
+        for (let i = 1; files.has(p); i++) p = `${dir}${base} ${i}${ext}`;
+        return Promise.resolve(p);
+      },
       getNewFileParentFolder: () => ({ path: "" }),
-      generateMarkdownLink: (f: TFile) => `[[${f.basename}]]`,
+      generateMarkdownLink: (f: TFile) => `[[${f.extension === "md" ? f.basename : f.name}]]`,
+      trashFile: (f: TFile) => removeFile(f),
     },
     dragManager: { draggable: null },
     internalPlugins: { getPluginById: () => null, getEnabledPluginById: () => null },
@@ -672,9 +789,10 @@ export function createObsidian(opts: ShimOptions) {
     }
     getViewType() { return "markdown"; }
     updateHeader() {}
+    get editor() { return liveEditor ?? this.readingEditor; }
     // Plugins read the note through view.editor; the demo shows the reading view, so the editor's
     // CodeMirror geometry maps lines onto the rendered sections (data-line-start / -end).
-    editor = (() => {
+    readingEditor = (() => {
       const text = () => source.get(this.file?.path ?? "") ?? "";
       const doc = () => cmState.Text.of(text().split("\n"));
       const scroller = () => document.querySelector<HTMLElement>("#preview")!;
@@ -707,7 +825,7 @@ export function createObsidian(opts: ShimOptions) {
         replaceRange: () => {}, setValue: () => {}, transaction: () => {},
       };
     })();
-    getMode() { return "preview"; }
+    getMode() { return liveEditor ? "source" : "preview"; }
     // Reading view scroll in source lines, through the sections' data-line-start / -end
     previewMode = {
       rerender: () => {},
@@ -735,7 +853,7 @@ export function createObsidian(opts: ShimOptions) {
         sc.scrollTop = el ? el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop : 0;
       },
     };
-    get currentMode() { return this.previewMode; }
+    get currentMode() { return liveEditor ? { getScroll: () => 0, applyScroll: () => {} } : this.previewMode; }
   }
   class WorkspaceLeaf extends Events {
     /** false for leaves the demo has no room for (splits, new windows): their views stay off-page */
@@ -786,6 +904,9 @@ export function createObsidian(opts: ShimOptions) {
     isDeferred = false; loadIfDeferred() { return Promise.resolve(); }
     getRoot() { return workspace; } getContainer() { return workspace; }
   }
+  let liveEditor: ReturnType<typeof editorFor> | null = null;
+  /** The live preview editor now open on the main leaf's note (null: back to the reading view). */
+  function setLiveEditor(cm: cmView.EditorView | null) { liveEditor = cm ? editorFor(cm) : null; return liveEditor; }
   const mainLeaf = new WorkspaceLeaf();
   mainLeaf.containerEl = (mdContainer?.closest(".workspace-leaf") as HTMLDivElement) ?? mainLeaf.containerEl;
   mainLeaf.view = new MarkdownViewShim(mainLeaf);
@@ -812,7 +933,7 @@ export function createObsidian(opts: ShimOptions) {
     constructor(_app: unknown, manifest: Record<string, unknown>) { super(); this.manifest = manifest; }
     loadData() { return Promise.resolve(opts.pluginData?.[this.manifest.id as string] ?? null); }
     saveData() { return Promise.resolve(); }
-    registerEditorExtension() {}
+    registerEditorExtension(ext: unknown) { editorExtensions.push({ plugin: this.manifest.id as string, ext }); }
     registerMarkdownPostProcessor(fn: (el: HTMLElement, ctx: unknown) => unknown, order = 0) { postProcessors.push({ fn, order }); postProcessors.sort((a, b) => a.order - b.order); return fn; }
     registerMarkdownCodeBlockProcessor(lang: string, fn: (src: string, el: HTMLElement, ctx: unknown) => unknown) { codeBlocks.set(lang, fn); }
     registerView(type: string, factory: (leaf: unknown) => unknown) { views.set(type, factory); }
@@ -915,5 +1036,39 @@ export function createObsidian(opts: ShimOptions) {
     }
   }
 
-  return { app, module, loadPlugin, postProcess, codeBlocks, views, Component, source, openFile, mainLeaf, mathReady };
+  return { app, module, loadPlugin, postProcess, codeBlocks, views, Component, source, openFile, mainLeaf, mathReady, editorExtensions, setLiveEditor, files };
+}
+
+/** Obsidian's Editor interface over a CodeMirror view (the subset plugins use). */
+type Pos = { line: number; ch: number };
+function editorFor(cm: cmView.EditorView) {
+  const doc = () => cm.state.doc;
+  const off = (p: Pos) => { const d = doc(); const l = d.line(Math.max(1, Math.min(p.line + 1, d.lines))); return Math.min(l.from + p.ch, l.to); };
+  const pos = (o: number): Pos => { const l = doc().lineAt(o); return { line: l.number - 1, ch: o - l.from }; };
+  return {
+    cm,
+    getValue: () => doc().toString(),
+    setValue: (t: string) => cm.dispatch({ changes: { from: 0, to: doc().length, insert: t } }),
+    getLine: (n: number) => (n + 1 <= doc().lines ? doc().line(n + 1).text : ""),
+    lineCount: () => doc().lines, lastLine: () => doc().lines - 1,
+    getCursor: (which?: "from" | "to" | "head" | "anchor") => {
+      const r = cm.state.selection.main;
+      return pos(which === "from" ? r.from : which === "to" ? r.to : which === "anchor" ? r.anchor : r.head);
+    },
+    setCursor: (p: Pos | number, ch?: number) => { const o = typeof p === "number" ? off({ line: p, ch: ch ?? 0 }) : off(p); cm.dispatch({ selection: { anchor: o } }); },
+    setSelection: (a: Pos, h?: Pos) => cm.dispatch({ selection: { anchor: off(a), head: off(h ?? a) } }),
+    getSelection: () => { const r = cm.state.selection.main; return cm.state.sliceDoc(r.from, r.to); },
+    somethingSelected: () => !cm.state.selection.main.empty,
+    listSelections: () => cm.state.selection.ranges.map((r) => ({ anchor: pos(r.anchor), head: pos(r.head) })),
+    replaceSelection: (t: string) => cm.dispatch(cm.state.replaceSelection(t)),
+    replaceRange: (t: string, from: Pos, to?: Pos) => cm.dispatch({ changes: { from: off(from), to: to ? off(to) : off(from), insert: t } }),
+    getRange: (from: Pos, to: Pos) => cm.state.sliceDoc(off(from), off(to)),
+    posToOffset: off, offsetToPos: pos,
+    transaction: (tx: { changes?: { from: Pos; to?: Pos; text: string }[]; selection?: { from: Pos; to?: Pos } }) => cm.dispatch({
+      changes: tx.changes?.map((c) => ({ from: off(c.from), to: c.to ? off(c.to) : off(c.from), insert: c.text })),
+      selection: tx.selection ? { anchor: off(tx.selection.from), head: off(tx.selection.to ?? tx.selection.from) } : undefined,
+    }),
+    hasFocus: () => cm.hasFocus, focus: () => cm.focus(), blur: () => cm.contentDOM.blur(),
+    scrollIntoView: () => {}, refresh: () => {}, exec: () => {},
+  };
 }

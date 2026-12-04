@@ -22,7 +22,7 @@ const noCover = marketPlugins.filter((p) => !p.cover);
   <section style="padding-top:40px">
     <div class="wrap">
       <div class="section-head"><div><h2 style="font-size:21px">{s.pluginsSection}</h2><p>{s.pluginsSectionSub}</p></div></div>
-      <div class="grid grid-3">{withCover.map((p) => <ItemCard item={p} lang={lang} />)}</div>
+      <div class={withCover.length % 3 === 1 ? "grid grid-2" : "grid grid-3"}>{withCover.map((p) => <ItemCard item={p} lang={lang} />)}</div>
       <div class="grid grid-2" style="margin-top:18px">{noCover.map((p) => <ItemCard item={p} lang={lang} compact />)}</div>
     </div>
   </section>

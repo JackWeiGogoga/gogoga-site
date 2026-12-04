@@ -152,14 +152,15 @@ kbd { border: 1px solid var(--border-strong); border-bottom-width: 2px; border-r
 .btn-sm { height: 32px; padding: 0 11px; font-size: 13px; border-radius: 7px; }
 .btn .sub { font-weight: 450; opacity: 0.75; font-size: 0.92em; }
 
+/* the gogoga theme's pill (property values, table multi-select): rounded rectangle, tinted, no border */
 .badge {
-  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px;
-  font-size: 12px; font-weight: 550; background: var(--bg-soft); color: var(--text-muted); border: 1px solid var(--border);
-  white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 6px;
+  font-size: 12px; font-weight: 500; white-space: nowrap; border: 0;
+  background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text-muted);
 }
 .badge svg { width: 13px; height: 13px; }
-.badge-accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-.badge-ok { color: var(--ok); }
+.badge-accent { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.badge-ok { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); }
 
 /* ---------- sections ---------- */
 section { padding: 64px 0; }
@@ -454,24 +455,25 @@ a.card:hover { text-decoration: none; border-color: var(--border-strong); box-sh
 .theme-hero .demo-frame { border-radius: 12px 12px 0 0; border-bottom: 0; }
 .demo-hero .hero-note { margin-top: 14px; }
 
-/* Plugin page: the plugin's example notes in the live demo */
-.try { padding-top: 36px; }
-.try-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 16px; }
-.try-head h2 { margin: 0 0 6px; font-size: 20px; letter-spacing: -0.01em; }
-.try-head p { margin: 0; color: var(--text-muted); font-size: 14.5px; max-width: 46em; }
-.try-head .btn { flex: none; }
-.try-tabs { display: flex; gap: 4px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
-.try-tabs button {
-  display: inline-flex; align-items: center; gap: 6px; flex: none;
-  border: 1px solid var(--border); background: var(--bg-raised); color: var(--text-muted);
-  font: inherit; font-size: 13.5px; font-weight: 550; padding: 6px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap;
-}
-.try-tabs button svg { width: 15px; height: 15px; }
-.try-tabs button:hover { color: var(--text); border-color: var(--text-faint); }
-.try-tabs button[aria-pressed="true"] { color: var(--text); background: var(--bg-soft); border-color: var(--text-faint); }
-.try-foot { margin: 12px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.7; }
+/* Plugin page: a one-line head, then the plugin's example notes in the live demo (like the home page) */
+.plugin-hero { padding: 16px 0 28px; background: var(--bg-soft); border-bottom: 1px solid var(--border); }
+.plugin-hero.has-demo { padding-bottom: 36px; }
+.plugin-hero .crumbs { font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
+.plugin-hero .crumbs a { color: var(--text-muted); }
+.plugin-hero-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+.ph-main { min-width: 0; flex: 1 1 520px; }
+.ph-title { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.ph-title h1 { margin: 0; font-size: clamp(24px, 3vw, 30px); line-height: 1.2; letter-spacing: -0.02em; }
+.ph-title .badges { margin: 0; }
+.plugin-hero .tagline { margin: 6px 0 0; color: var(--text-muted); font-size: 15px; max-width: 52em; }
+.plugin-hero .hero-actions .btn { flex: none; }
+.plugin-hero.has-demo .plugin-hero-head { margin-bottom: 16px; }
+.plugin-hero .hero-note { margin-top: 14px; }
+.try-foot { margin: 4px 0 0 24px; font-size: 13px; color: var(--text-muted); line-height: 1.7; }
 .try-foot a { white-space: nowrap; }
 @media (max-width: 640px) {
-  .try-head { flex-direction: column; align-items: stretch; gap: 14px; }
-  .try-head .btn { justify-content: center; }
+  .plugin-hero .hero-actions { width: 100%; }
+  .plugin-hero .hero-actions .btn { flex: 1; justify-content: center; }
+  .try-foot { margin-left: 0; }
 }
+

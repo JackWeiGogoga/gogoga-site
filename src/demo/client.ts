@@ -7,7 +7,7 @@ interface Note {
   frontmatter: Record<string, unknown>; headings: Heading[]; words: number; chars: number;
 }
 interface Folder { path: string; name: string; children: Folder[]; files: string[] }
-interface PluginRef { id: string; main: string; css?: string; manifest: Record<string, unknown> }
+interface PluginRef { id: string; main: string; css?: string; manifest: Record<string, unknown>; liveOnly?: boolean; liveEditor?: boolean }
 interface Data {
   start: string; notes: (Note & { src: string })[]; root: Folder; tags: [string, number][]; icons: Record<string, string>;
   pluginIcons: Record<string, string>; plugins: PluginRef[]; pluginData: Record<string, unknown>;
@@ -17,6 +17,9 @@ import { createSourceView, type SourceView } from "./source-view";
 import { createObsidian, type Component } from "./obsidian-shim";
 
 const EN = new URLSearchParams(location.search).get("lang") === "en";
+// live=1 (gogoga Image's page): the editing view is Live Preview with the plugins' editor extensions,
+// and the note opens in it. Elsewhere the editing view is plain source mode.
+const LIVE = new URLSearchParams(location.search).get("live") === "1";
 
 // Errors of this page load, for checking the demo headlessly (window.__demoErrors)
 const demoErrors: string[] = [];
@@ -39,6 +42,10 @@ const store = {
 type Scope = { kind: "folder"; path: string } | { kind: "tag"; name: string };
 let scope: Scope = { kind: "folder", path: "" };
 let current = "";
+// Open tabs in the main area (?tabs=path|path…: the plugin pages open every example note), like
+// Obsidian's: a link opens in the active tab, a note that already has a tab is switched to.
+const openTabs: string[] = [];
+let activeTab = 0;
 const history: string[] = [];
 let hpos = -1;
 const expanded = new Set<string>(["folder:", "tags"]);
@@ -225,6 +232,12 @@ const resolveNote = (target: string) => {
 setLinkResolver(resolveNote);
 const obsidian = createObsidian({
   notes: data.notes,
+  assets: data.assets,
+  // a plugin wrote an image (crop, annotate, paste): the reading view renders from the shim's files
+  onAssetsChange: () => {
+    data.assets = [...obsidian.files.values()].filter((f) => /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(f.path))
+      .map((f) => ({ path: f.path, url: obsidian.app.vault.getResourcePath(f as never) }));
+  },
   icons: { ...data.icons, ...data.pluginIcons },
   lang: EN ? "en" : "zh",
   notice: (m) => notice(m),
@@ -290,7 +303,7 @@ function runPlugins(n: Note) {
   const sections = [...document.querySelectorAll<HTMLElement>("#sizer > [data-line-start]")];
   obsidian.postProcess(sections, n.path, view);
 }
-Promise.all([...data.plugins.map((p) => obsidian.loadPlugin(p).catch((e) => console.warn(`plugin ${p.id} failed`, e))), obsidian.mathReady])
+Promise.all([...data.plugins.filter((p) => LIVE || !p.liveOnly).map((p) => obsidian.loadPlugin(p).catch((e) => console.warn(`plugin ${p.id} failed`, e))), obsidian.mathReady])
   .then(() => { pluginsReady = true; if (current) void obsidian.openFile(byId.get(current)!.path); });
 
 function syncNav() {
@@ -309,21 +322,48 @@ async function noteHtml(n: Note): Promise<string> {
   return render(n.src, { ...data.icons, ...data.pluginIcons }, resolve, asset).html;
 }
 // ---------- source mode (the pencil button / ⌘E): the note's Markdown in CodeMirror ----------
-let sourceMode = false;
+let sourceMode = LIVE;
 let source: SourceView | null = null;
 let sourceTimer = 0;
 function showSource(n: Note) {
-  source?.destroy();
+  closeSource();
   const content = mdLeaf.querySelector<HTMLElement>(":scope > .view-content")!;
+  const write = (text: string) => {
+    const f = obsidian.app.vault.getAbstractFileByPath(n.path);
+    if (f && text !== obsidian.source.get(n.path)) void obsidian.app.vault.modify(f as never, text);
+  };
+  const ws = obsidian.app.workspace as unknown as { trigger(name: string, ...a: unknown[]): void };
+  const info = obsidian.mainLeaf.view;
+  const mod = obsidian.module as unknown as Record<string, never>;
   source = createSourceView(n.src, (text) => {
     clearTimeout(sourceTimer);
-    sourceTimer = window.setTimeout(() => {
-      const f = obsidian.app.vault.getAbstractFileByPath(n.path);
-      if (f) void obsidian.app.vault.modify(f as never, text);
-    }, 300);
+    // live preview: plugins read the note through the vault right after their edits, so no delay
+    write(text);
+  }, {
+    livePreviewField: mod.editorLivePreviewField, infoField: mod.editorInfoField, info,
+    extensions: obsidian.editorExtensions.filter((x) => pluginsReady && data.plugins.some((p) => p.id === x.plugin && p.liveEditor)).map((x) => x.ext as never),
+    onPaste: (e) => { ws.trigger("editor-paste", e, live, info); return e.defaultPrevented; },
+    onDrop: (e) => { ws.trigger("editor-drop", e, live, info); return e.defaultPrevented; },
   });
   content.appendChild(source.el);
+  const live = obsidian.setLiveEditor(source.view);
 }
+function closeSource() {
+  if (!source) return;
+  source.destroy(); source = null;
+  obsidian.setLiveEditor(null);
+}
+// A plugin wrote the open note through the vault: the editor follows (only the changed part)
+obsidian.app.vault.on("modify", (f: unknown) => {
+  const n = current ? byId.get(current) : null;
+  if (!source || !n || (f as { path: string }).path !== n.path) return;
+  const text = obsidian.source.get(n.path) ?? "";
+  const doc = source.view.state.doc.toString();
+  if (text === doc) return;
+  let a = 0; while (a < doc.length && a < text.length && doc[a] === text[a]) a++;
+  let b = 0; while (b < doc.length - a && b < text.length - a && doc[doc.length - 1 - b] === text[text.length - 1 - b]) b++;
+  source.view.dispatch({ changes: { from: a, to: doc.length - b, insert: text.slice(a, text.length - b) } });
+});
 function syncModeButton() {
   const b = mdLeaf.querySelector<HTMLElement>("[data-action=toggle-source]")!;
   b.innerHTML = sourceMode ? data.icons["book-open"] : data.icons.pencil;
@@ -345,6 +385,7 @@ function toggleSource() {
   void showReading(n);
   if (sourceMode) source?.view.focus();
 }
+if (LIVE) syncModeButton();
 document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "e") { e.preventDefault(); toggleSource(); }
 });
@@ -357,7 +398,7 @@ async function showReading(n: Note) {
     showSource(n);
     return;
   }
-  source?.destroy(); source = null;
+  closeSource();
   mdLeaf.querySelector<HTMLElement>(".markdown-reading-view")!.hidden = false;
   const seq = ++readingSeq;
   const html = await noteHtml(n);
@@ -366,6 +407,48 @@ async function showReading(n: Note) {
   $("#sizer").innerHTML = `<div class="markdown-preview-pusher" style="width: 1px; height: 0.1px; margin-bottom: 0px;"></div><div class="mod-header mod-ui"></div>${fm}${html}<div class="mod-footer mod-ui"></div>`;
   $("#preview").scrollTop = 0;
   runPlugins(n);
+}
+
+function tabHeader(): HTMLElement {
+  const proto = document.querySelector<HTMLElement>(".mod-root .workspace-tab-header")!;
+  const h = proto.cloneNode(true) as HTMLElement;
+  h.classList.remove("is-active", "mod-active");
+  h.dataset.type = "markdown";
+  h.querySelector(".workspace-tab-header-inner-title")!.removeAttribute("id");
+  h.querySelector(".workspace-tab-header-inner-icon")!.innerHTML = data.icons["file-text"];
+  return h;
+}
+function showInTab(n: Note) {
+  const at = openTabs.indexOf(n.id);
+  if (at >= 0) activeTab = at;
+  else if (openTabs.length) openTabs[activeTab] = n.id;
+  else openTabs.push(n.id);
+  renderTabs();
+}
+function renderTabs() {
+  const inner = document.querySelector<HTMLElement>(".mod-root .workspace-tab-header-container-inner")!;
+  let heads = [...inner.querySelectorAll<HTMLElement>(":scope > .workspace-tab-header")];
+  while (heads.length < openTabs.length) { inner.appendChild(tabHeader()); heads = [...inner.querySelectorAll<HTMLElement>(":scope > .workspace-tab-header")]; }
+  while (heads.length > openTabs.length) heads.pop()!.remove();
+  heads.forEach((h, i) => {
+    const id = openTabs[i];
+    if (h.dataset.id !== id) {
+      // another note in this tab: back to a Markdown tab until its view says otherwise
+      if (h.dataset.id && h.dataset.type !== "markdown") { h.dataset.type = "markdown"; h.querySelector(".workspace-tab-header-inner-icon")!.innerHTML = data.icons["file-text"]; }
+      h.dataset.id = id;
+    }
+    h.querySelector(".workspace-tab-header-inner-title")!.textContent = byId.get(id)?.title ?? "";
+    h.classList.toggle("is-active", i === activeTab);
+    h.classList.toggle("mod-active", i === activeTab);
+  });
+}
+function closeTab(i: number) {
+  if (openTabs.length <= 1) { notice("这是演示，标签页就不关啦。"); return; }
+  openTabs.splice(i, 1);
+  if (activeTab > i || activeTab === openTabs.length) activeTab--;
+  if (activeTab < 0) activeTab = 0;
+  renderTabs();
+  if (byId.get(openTabs[activeTab])!.id !== current) openNote(openTabs[activeTab]);
 }
 
 function openNote(id: string, push = true) {
@@ -379,7 +462,7 @@ function noteShown(n: Note, push = true) {
   const id = n.id;
   current = id;
   if (window.parent !== window) window.parent.postMessage({ gogogaDemo: "note", path: n.path }, location.origin);
-  $("#tab-title").textContent = n.title;
+  showInTab(n);
   const parts = n.folder ? n.folder.split("/") : [];
   $("#view-parent").innerHTML = parts.map((p) => `<span class="view-header-breadcrumb">${esc(p)}</span><span class="view-header-breadcrumb-separator">/</span>`).join("");
   $("#view-title").textContent = n.title;
@@ -544,7 +627,13 @@ document.addEventListener("click", (e) => {
   if (tog) { setToggle(tog.dataset.toggle!, tog.getAttribute("aria-pressed") !== "true"); hideHint(); return; }
   const acc = t.closest<HTMLElement>("[data-accent]");
   if (acc) { setAccent(acc.dataset.accent!); hideHint(); return; }
-  if (t.closest(".workspace-tab-header-inner-close-button")) { notice("这是演示，标签页就不关啦。"); return; }
+  const rootTab = t.closest<HTMLElement>(".mod-root .workspace-tab-header");
+  if (rootTab) {
+    const i = [...rootTab.parentElement!.children].indexOf(rootTab);
+    if (t.closest(".workspace-tab-header-inner-close-button")) { closeTab(i); return; }
+    if (i !== activeTab && openTabs[i]) { activeTab = i; openNote(openTabs[i]); }
+    return;
+  }
 });
 
 // Task checkboxes toggle in reading view, like in Obsidian.
@@ -564,6 +653,10 @@ else setTimeout(hideHint, 9000);
 window.addEventListener("resize", syncToggles);
 
 renderNav();
+for (const p of (params.get("tabs") ?? "").split("|")) {
+  const n = p && data.notes.find((x) => x.path === p);
+  if (n && !openTabs.includes(n.id)) openTabs.push(n.id);
+}
 const startPath = params.get("note");
 openNote((startPath && data.notes.find((n) => n.path === startPath)?.id) || data.start);
 if (params.get("scroll")) setTimeout(() => ($("#preview").scrollTop = Number(params.get("scroll"))), 0);

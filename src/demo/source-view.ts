@@ -2,8 +2,8 @@
 // (.markdown-source-view.cm-s-obsidian > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer),
 // with Obsidian's token classes (cm-formatting, cm-strong, HyperMD-header-N ...) so the theme's own
 // source-mode rules apply. Lets visitors see how a note is written (code blocks, %%markers%%, table notes).
-import { EditorState, RangeSetBuilder, type Extension } from "@codemirror/state";
-import { EditorView, Decoration, ViewPlugin, type DecorationSet, type ViewUpdate, keymap } from "@codemirror/view";
+import { EditorState, RangeSetBuilder, StateField, type Extension } from "@codemirror/state";
+import { EditorView, Decoration, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { syntaxHighlighting, HighlightStyle, syntaxTree } from "@codemirror/language";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
@@ -111,16 +111,112 @@ const sizer: Extension = ViewPlugin.define((view) => {
   return {};
 });
 
+// ---------- live preview (lite) ----------
+// Obsidian's Live Preview hides the Markdown syntax on lines the cursor isn't on. Enough of it to
+// read like the real thing around the plugins' own widgets: heading marks, emphasis, inline code,
+// highlights, link brackets, list bullets and the frontmatter (shown as properties in Obsidian).
+class Bullet extends WidgetType {
+  eq() { return true; }
+  toDOM() { const s = document.createElement("span"); s.className = "list-bullet"; s.textContent = "•"; return s; }
+}
+const hide = Decoration.replace({});
+function livePreviewDecos(view: EditorView): DecorationSet {
+  const { state } = view;
+  const doc = state.doc;
+  const active = new Set<number>();
+  for (const r of state.selection.ranges) for (let n = doc.lineAt(r.from).number; n <= doc.lineAt(r.to).number; n++) active.add(n);
+  const out: { from: number; to: number; deco: Decoration }[] = [];
+  let fmEnd = 0;
+  if (doc.lines > 1 && doc.line(1).text === "---") {
+    for (let n = 2; n <= doc.lines; n++) if (doc.line(n).text === "---") { fmEnd = n; break; }
+  }
+  const skip = (pos: number) => active.has(doc.lineAt(pos).number) || doc.lineAt(pos).number <= fmEnd;
+  syntaxTree(state).iterate({
+    enter: (node) => {
+      if (skip(node.from)) return;
+      if (node.name === "HeaderMark") {
+        const after = doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to;
+        out.push({ from: node.from, to: after, deco: hide });
+      } else if (node.name === "EmphasisMark" || node.name === "StrikethroughMark" || (node.name === "CodeMark" && node.node.parent?.name === "InlineCode")) {
+        out.push({ from: node.from, to: node.to, deco: hide });
+      } else if (node.name === "ListMark") {
+        const t = doc.sliceString(node.from, node.to);
+        if (/^[-*+]$/.test(t)) out.push({ from: node.from, to: node.to, deco: Decoration.replace({ widget: new Bullet() }) });
+      } else if (node.name === "FencedCode" || node.name === "CodeBlock") return false;
+    },
+  });
+  for (let n = fmEnd + 1; n <= doc.lines; n++) {
+    if (active.has(n)) continue;
+    const l = doc.line(n);
+    for (const m of l.text.matchAll(/==(?=[^=\n]+==)|(?<=[^=\n]+)==/g)) out.push({ from: l.from + m.index!, to: l.from + m.index! + 2, deco: hide });
+    for (const m of l.text.matchAll(/(?<!!)\[\[([^\]|\n]+\|)?(?=[^\]\n]+\]\])|(?<=\[\[[^\]\n]*)\]\]/g)) out.push({ from: l.from + m.index!, to: l.from + m.index! + m[0].length, deco: hide });
+  }
+  out.sort((a, b) => a.from - b.from || a.to - b.to);
+  const b = new RangeSetBuilder<Decoration>();
+  let last = -1;
+  for (const d of out) { if (d.from < last) continue; b.add(d.from, d.to, d.deco); last = d.to; }
+  return b.finish();
+}
+/** The frontmatter, which Obsidian shows as the properties panel (the demo has one on the right).
+    Block decorations must come from state, not a view plugin. */
+const hiddenFrontmatter = StateField.define<DecorationSet>({
+  create: (st) => frontmatterDeco(st),
+  update: (v, tr) => (tr.docChanged ? frontmatterDeco(tr.state) : v),
+  provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((v) => v.state.field(f))],
+});
+function frontmatterDeco(st: EditorState): DecorationSet {
+  const end = bodyStart(st.doc.toString());
+  return end ? Decoration.set([Decoration.replace({ block: true }).range(0, end - 1)]) : Decoration.none;
+}
+const livePreviewLite = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) { this.decorations = livePreviewDecos(view); }
+    update(u: ViewUpdate) { if (u.docChanged || u.selectionSet || syntaxTree(u.startState) !== syntaxTree(u.state)) this.decorations = livePreviewDecos(u.view); }
+  },
+  { decorations: (v) => v.decorations },
+);
+
+export interface LiveOptions {
+  /** Obsidian's editorLivePreviewField / editorInfoField (the shim's, which plugins read) */
+  livePreviewField: StateField<boolean>;
+  infoField: StateField<unknown>;
+  info: unknown;
+  /** The plugins' editor extensions */
+  extensions: Extension[];
+  /** Obsidian's "editor-paste" / "editor-drop" workspace events; true if a plugin took it */
+  onPaste?(e: ClipboardEvent, view: EditorView): boolean;
+  onDrop?(e: DragEvent, view: EditorView): boolean;
+}
+
+function bodyStart(text: string) {
+  const m = text.match(/^---\n[\s\S]*?\n---\n/);
+  return m ? m[0].length : 0;
+}
+
 export interface SourceView { el: HTMLElement; view: EditorView; destroy(): void }
 
 /** A source-mode editor for `text`; onChange gets the new text (debounce on the caller's side). */
-export function createSourceView(text: string, onChange: (text: string) => void): SourceView {
+export function createSourceView(text: string, onChange: (text: string) => void, live?: LiveOptions): SourceView {
   const el = document.createElement("div");
-  el.className = "markdown-source-view cm-s-obsidian mod-cm6 is-readable-line-width is-live-preview-off";
+  el.className = `markdown-source-view cm-s-obsidian mod-cm6 is-readable-line-width ${live ? "is-live-preview" : "is-live-preview-off"}`;
+  const liveExt: Extension[] = live ? [
+    live.livePreviewField.init(() => true),
+    live.infoField.init(() => live.info),
+    livePreviewLite,
+    hiddenFrontmatter,
+    EditorView.domEventHandlers({
+      paste: (e, v) => !!live.onPaste?.(e, v),
+      drop: (e, v) => !!live.onDrop?.(e, v),
+    }),
+    ...live.extensions,
+  ] : [];
   const view = new EditorView({
     parent: el,
     state: EditorState.create({
       doc: text,
+      // live preview: the cursor starts at the end, so the top reads without Markdown marks
+      selection: live ? { anchor: text.length } : undefined,
       extensions: [
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
@@ -131,6 +227,7 @@ export function createSourceView(text: string, onChange: (text: string) => void)
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ spellcheck: "false", autocapitalize: "off" }),
         EditorView.updateListener.of((u) => { if (u.docChanged) onChange(u.state.doc.toString()); }),
+        ...liveExt,
       ],
     }),
   });

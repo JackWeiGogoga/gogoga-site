@@ -76,11 +76,14 @@ export function obsidianIcon(id: string): string | null {
 /** Every icon a plugin bundle may ask setIcon() for: quoted names in its code that are real icons. */
 export function iconsUsedBy(code: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of code.matchAll(/["'`]((?:lucide-)?[a-z][a-z0-9]*(?:-[a-z0-9]+)*)["'`]/g)) {
-    const name = m[1].replace(/^lucide-/, "");
-    if (out[name] || name.length < 2) continue;
-    const svg = obsidianIcon(name);
-    if (svg) out[name] = svg;
+  // "grid-3x3|grid|layout-grid": a plugin's list of fallbacks, first icon that exists wins
+  for (const m of code.matchAll(/["'`]((?:lucide-)?[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\|(?:lucide-)?[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*)["'`]/g)) {
+    for (const part of m[1].split("|")) {
+      const name = part.replace(/^lucide-/, "");
+      if (out[name] || name.length < 2) continue;
+      const svg = obsidianIcon(name);
+      if (svg) out[name] = svg;
+    }
   }
   return out;
 }

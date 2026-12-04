@@ -12,64 +12,69 @@ const s = strings(lang);
 const zh = lang === "zh";
 // The plugin's own example notes, opened in the live demo (gogoga Mind Map has them)
 const ex = item.examples;
+const live = !!(item as { examplesLive?: boolean }).examplesLive;
 const tabs = ex ? demoExamples(item.id) : [];
 const start = ex && (tabs.find((t) => t.path.endsWith("/" + (item as { examplesStart?: string }).examplesStart)) ?? tabs[0]);
 const order = (t: { path: string }) => (t === start ? 0 : 1);
 tabs.sort((a, b) => order(a) - order(b));
 ---
 <Base lang={lang} path={`/plugins/${item.id}/`} title={item.name} description={item.tagline[lang]} section="plugins">
-  <div class="page-head">
-    <div class="wrap">
+  <section class={`plugin-hero${ex && start ? " has-demo" : ""}`} data-demo-scope>
+    <div class={`wrap${ex && start ? " wrap-wide" : ""}`}>
       <div class="crumbs"><a href={href(lang, "/plugins/")}>{s.allPlugins}</a> / {item.name}</div>
-      <div class="title-row">
-        <span class="glyph glyph-lg"><Icon name={item.icon} /></span>
-        <h1>{item.name}</h1>
-      </div>
-      <p class="tagline">{item.tagline[lang]}</p>
-      <div class="badges">
-        <span class="badge badge-accent">v{item.version}</span>
-        {item.type === "theme" && <span class="badge">{s.themeBadge}</span>}
-        {item.market
-          ? <span class="badge badge-ok"><Icon name="storefront" />{s.market}</span>
-          : <span class="badge">{s.notMarket}</span>}
-        <span class="badge">{item.license}</span>
-      </div>
-    </div>
-  </div>
-
-  {ex && start && (
-    <section class="wrap try" data-demo-scope>
-      <div class="try-head">
-        <div>
-          <h2>{zh ? "在线试用" : "Try it online"}</h2>
-          <p>
-            {zh
-              ? `下面就是装好 ${item.name} 的 Obsidian，打开的是插件自带的示例文档。可以直接编辑、折叠、换主题，改动只留在这个页面里。想看某篇的 Markdown 写法，点笔记右上角的笔形按钮切到源码。`
-              : `This is Obsidian with ${item.name} installed, opened on the plugin's own example notes (in Chinese). Edit, fold and switch themes right here; changes stay on this page. To see how a note is written, switch it to source with the pencil button at its top right.`}
-          </p>
+      <div class="plugin-hero-head">
+        <div class="ph-main">
+          <div class="ph-title">
+            <span class="glyph"><Icon name={item.icon} /></span>
+            <h1>{item.name}</h1>
+            <span class="badges">
+              <span class="badge badge-accent">v{item.version}</span>
+              {item.type === "theme" && <span class="badge">{s.themeBadge}</span>}
+              {item.market
+                ? <span class="badge badge-ok"><Icon name="storefront" />{s.market}</span>
+                : <span class="badge">{s.notMarket}</span>}
+              <span class="badge">{item.license}</span>
+            </span>
+          </div>
+          <p class="tagline">{item.tagline[lang]}</p>
         </div>
-        <a class="btn btn-primary" href={ex.zip.url} download>
-          <Icon name="download-simple" />{zh ? "下载全部示例" : "Download the examples"}<span class="sub">{size(ex.zip.size)}</span>
-        </a>
+        {ex && start && <div class="hero-actions">
+          <a class="btn btn-primary" href={item.zip.url} download><Icon name="download-simple" />{s.downloadZip}<span class="sub">{size(item.zip.size)}</span></a>
+          <a class="btn" href={ex!.zip.url} download><Icon name="download-simple" />{zh ? "下载示例" : "Examples"}<span class="sub">{size(ex!.zip.size)}</span></a>
+          <a class="btn" href="#install">{zh ? "安装说明" : "How to install"}<Icon name="arrow-down" /></a>
+        </div>}
       </div>
-      <div class="try-tabs" role="toolbar" aria-label={zh ? "示例文档" : "Example notes"}>
-        {tabs.map((t) => (
-          <button type="button" data-demo-open={t.path} aria-pressed={String(t === start)}><Icon name="file-text" />{t.title}</button>
-        ))}
-      </div>
-      <DemoFrame lang={lang} note={start.path} compact tall />
-      <p class="try-foot">
-        {zh
-          ? <>解压后把「{ex.folder}」文件夹拖进你的库里就能看到。也可以单独下载：</>
-          : <>Unzip and drag the “{ex.folder}” folder into your vault. Or download one file:</>}
-        {ex.files.filter((f) => f.name !== "README.md").map((f, i) => <>{i > 0 && " · "}<a href={f.url} download>{f.name}</a></>)}
-      </p>
-    </section>
-  )}
+
+      {ex && start && (
+        <>
+          <DemoFrame lang={lang} note={start.path} tabs={tabs.map((t) => t.path)} compact fit live={live} />
+          <p class="hero-note"><Icon name="check-circle" />
+            {live && item.id === "gogoga-table"
+              ? (zh
+                ? `这是装好 ${item.name} 的 Obsidian（实时预览）：点格子就能改，拖动、合并、排序、改列类型都能试，改动只留在这个页面；笔记右上角的按钮切换阅读视图。`
+                : `Obsidian with ${item.name} installed, in Live Preview (example notes in Chinese): click a cell to edit, then try dragging, merging, sorting and column types. Changes stay on this page; the button at the note's top right switches to reading view.`)
+              : live
+              ? (zh
+                ? `这是装好 ${item.name} 的 Obsidian（实时预览）：点图片选中，对齐、拖宽度、并排、裁剪、标注、粘贴截图都能试，改动只留在这个页面。`
+                : `Obsidian with ${item.name} installed, in Live Preview (example notes in Chinese): click an image to align, resize, crop, annotate or paste a screenshot. Changes stay on this page.`)
+              : (zh
+                ? `这是装好 ${item.name} 的 Obsidian：可以直接编辑、折叠、换主题，改动只留在这个页面；笔记右上角的按钮切换编辑视图。`
+                : `Obsidian with ${item.name} installed (example notes in Chinese): edit, fold and switch themes right here. Changes stay on this page; the button at the note's top right switches to editing.`)}
+          </p>
+          <p class="try-foot">
+            {zh
+              ? <>示例解压后把「{ex.folder}」文件夹拖进你的库里就能看到。单独下载：</>
+              : <>Unzip the examples and drag the “{ex.folder}” folder into your vault. Single files:</>}
+            {ex.files.filter((f) => f.name !== "README.md").map((f, i) => <>{i > 0 && " · "}<a href={f.url} download>{f.name}</a></>)}
+          </p>
+        </>
+      )}
+    </div>
+  </section>
 
   <div class="wrap layout">
     <div>
-      <h2 style="margin:0 0 14px;font-size:20px;letter-spacing:-0.01em">{s.installIt}</h2>
+      <h2 id="install" style="margin:0 0 14px;font-size:20px;letter-spacing:-0.01em;scroll-margin-top:84px">{s.installIt}</h2>
       <InstallTabs item={item} lang={lang} />
 
       <article class="prose" set:html={item.readme[lang]} />

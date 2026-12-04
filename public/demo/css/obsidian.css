@@ -241,7 +241,7 @@ svg.svg-icon { width: var(--icon-size); height: var(--icon-size); display: block
 
 /* root (document) tabs */
 .mod-root .workspace-tab-header {
-  display: flex; flex: 0 0 var(--tab-width); max-width: var(--tab-max-width); min-width: 0;
+  display: flex; flex: 0 1 var(--tab-width); width: var(--tab-width); max-width: var(--tab-max-width); min-width: 0;
   height: 35px; padding: 1px 4px 4px;
   border-radius: 10px 10px 0 0;
   color: var(--tab-text-color);
@@ -670,3 +670,44 @@ input[type="checkbox"]:is(.task-list-item-checkbox, .metadata-input-checkbox):ch
 .markdown-source-view .cm-hmd-internal-link { text-decoration: underline; text-decoration-color: var(--link-unresolved-decoration-color, currentColor); }
 .workspace-leaf-content[data-mode="source"] .gg-outline { display: none; }
 .markdown-source-view .HyperMD-frontmatter .cm-formatting, .markdown-source-view .HyperMD-frontmatter .cm-hr { color: inherit; }
+
+/* ---------- modals (Modal from the API; plugins' dialogs) ---------- */
+.modal-container {
+  position: fixed; inset: 0; z-index: var(--layer-modal);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal-bg { position: absolute; inset: 0; background-color: var(--background-modifier-cover, rgba(10, 10, 10, 0.4)); }
+.modal {
+  position: relative; display: flex; flex-direction: column;
+  background-color: var(--modal-background, var(--background-primary));
+  border: var(--modal-border-width, 1px) solid var(--modal-border-color, var(--background-modifier-border));
+  border-radius: var(--modal-radius, 12px);
+  box-shadow: var(--shadow-l, 0 8px 28px rgba(0, 0, 0, 0.2));
+  padding: var(--size-4-4, 16px);
+  width: var(--dialog-width, 560px); max-width: var(--dialog-max-width, 80vw); max-height: var(--dialog-max-height, 85vh);
+  overflow: auto;
+}
+.modal-close-button {
+  position: absolute; top: var(--size-4-2, 8px); inset-inline-end: var(--size-4-2, 8px); z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: var(--radius-s, 4px);
+  color: var(--icon-color, var(--text-muted)); cursor: var(--cursor, default);
+}
+.modal-close-button:hover { background-color: var(--background-modifier-hover); color: var(--icon-color-hover, var(--text-normal)); }
+.modal-close-button svg { width: 18px; height: 18px; }
+.modal-header:not(:has(.modal-title:not(:empty))) { display: none; }
+.modal-title { font-size: var(--font-ui-large, 20px); font-weight: var(--font-semibold, 600); margin-bottom: 0.75em; padding-inline-end: 24px; }
+.modal-content { flex: 1 1 auto; }
+
+/* ---------- notices (Notice from the API) ---------- */
+.notice-container {
+  position: fixed; top: 52px; inset-inline-end: 16px; z-index: calc(var(--layer-modal) + 10);
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: 340px;
+}
+.notice {
+  padding: 10px 14px; border-radius: 8px; font-size: 13px; line-height: 1.45; white-space: pre-wrap;
+  background-color: var(--background-primary); border: 1px solid var(--background-modifier-border);
+  box-shadow: var(--shadow-l, 0 8px 28px rgba(0, 0, 0, 0.18)); color: var(--text-normal);
+  cursor: var(--cursor, default); animation: demo-notice-in 0.18s ease-out;
+}
+@keyframes demo-notice-in { from { opacity: 0; transform: translateY(-4px); } }

@@ -1,6 +1,6 @@
 {
   "owner": "JackWeiGogoga",
-  "bundle": ["gogoga", "gogoga-icons", "gogoga-outline", "gogoga-mindmap", "gogoga-table"],
+  "bundle": ["gogoga", "gogoga-icons", "gogoga-outline", "gogoga-mindmap", "gogoga-table", "gogoga-image"],
   "items": [
     {
       "id": "gogoga",
@@ -41,9 +41,29 @@
       "license": "MIT",
       "icon": "table",
       "cover": "/img/table.png",
+      "examplesFolder": "表格示例",
+      "examplesStart": "表格使用指南.md",
+      "examplesLive": true,
       "tagline": {
         "zh": "Notion、飞书那样的表格：点格子就能改，合并、排序、状态列。文件里仍是标准 Markdown 表格。",
         "en": "Notion-style tables: click a cell to edit, merge, sort, status columns. Still plain Markdown."
+      }
+    },
+    {
+      "id": "gogoga-image",
+      "repo": "gogoga-image",
+      "type": "plugin",
+      "name": "gogoga Image",
+      "market": true,
+      "license": "MIT",
+      "icon": "image",
+      "cover": "/img/image.png",
+      "examplesFolder": "图片示例",
+      "examplesStart": "图片使用指南.md",
+      "examplesLive": true,
+      "tagline": {
+        "zh": "像 Notion、飞书那样排图片：对齐、文字环绕、题注、多图并排，还能裁剪、标注。文件里仍是标准 Markdown 图片。",
+        "en": "Lay out images like Notion: align, wrap text, captions, side-by-side rows, plus crop and annotate. Still plain Markdown."
       }
     },
     {

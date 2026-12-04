@@ -4,10 +4,11 @@
 // (plugin pages, where the note itself is the point). Buttons with data-demo-open="<path>" inside
 // the same [data-demo-scope] switch the note and get aria-pressed as the demo moves around.
 import type { Lang } from "../lib/site";
-interface Props { lang: Lang; tall?: boolean; note?: string; compact?: boolean }
-const { lang, tall, note, compact } = Astro.props;
+// fit: as tall as the rest of the first screen below it, so the whole demo shows without scrolling
+interface Props { lang: Lang; tall?: boolean; note?: string; compact?: boolean; live?: boolean; fit?: boolean; tabs?: string[] }
+const { lang, tall, note, compact, live, fit, tabs } = Astro.props;
 ---
-<div class={`demo-frame${tall ? " is-tall" : ""}`} data-demo-frame data-lang={lang} data-note={note} data-compact={compact ? "1" : undefined}>
+<div class={`demo-frame${tall ? " is-tall" : ""}`} data-demo-frame data-lang={lang} data-note={note} data-compact={compact ? "1" : undefined} data-live={live ? "1" : undefined} data-fit={fit ? "1" : undefined} data-tabs={tabs?.length ? tabs.join("|") : undefined}>
   <iframe title={lang === "zh" ? "gogoga 主题在线体验" : "gogoga theme live demo"} loading="eager"></iframe>
 </div>
 
@@ -22,7 +23,20 @@ const { lang, tall, note, compact } = Astro.props;
     if (box.dataset.lang === "en") q.set("lang", "en");
     if (box.dataset.note) q.set("note", box.dataset.note);
     if (box.dataset.compact) { q.set("nav", "0"); q.set("hint", "0"); }
+    if (box.dataset.live) q.set("live", "1");
+    if (box.dataset.tabs) q.set("tabs", box.dataset.tabs);
     frame.src = `/demo/?${q}`;
+    if (box.dataset.fit) {
+      // From the frame's place on the page (not the scrolled position) to the bottom of the window
+      const fitHeight = () => {
+        const top = box.getBoundingClientRect().top + scrollY;
+        const h = Math.round(innerHeight - top - 16);
+        box.style.height = `${Math.min(1000, Math.max(innerWidth <= 640 ? 420 : 320, h))}px`;
+      };
+      fitHeight();
+      addEventListener("resize", fitHeight);
+      new ResizeObserver(fitHeight).observe(document.body);
+    }
     const sync = () => frame.contentWindow?.postMessage({ gogogaDemo: "mode", mode: isDark() ? "dark" : "light" }, location.origin);
     new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);

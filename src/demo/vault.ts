@@ -37,14 +37,13 @@ function exampleFiles(taken: Set<string>, only?: string): Map<string, string> {
   const out = new Map<string, string>();
   const dataFile = path.join(process.cwd(), "src", "generated", "data.json");
   if (!fs.existsSync(dataFile)) return out;
-  const data = JSON.parse(fs.readFileSync(dataFile, "utf8")) as { items: { id: string; version: string; examples?: { folder: string; files: { name: string }[] } | null }[] };
+  const data = JSON.parse(fs.readFileSync(dataFile, "utf8")) as { items: { id: string; version: string; examples?: { folder: string; files: { name: string; url: string }[] } | null }[] };
   for (const it of data.items) {
     if (!it.examples || (only && it.id !== only)) continue;
-    const dir = path.join(process.cwd(), "public", "downloads", it.id, it.version, "examples");
     for (const f of it.examples.files) {
-      if (f.name === "README.md" || !/\.md$/.test(f.name)) continue;
+      if (f.name === "README.md" || !(/\.md$/.test(f.name) || IMAGE_EXT.test(f.name))) continue;
       if (taken.has(path.basename(f.name, ".md"))) continue; // the demo vault already has a note by that name
-      out.set(`${it.examples.folder}/${f.name}`, path.join(dir, f.name));
+      out.set(`${it.examples.folder}/${f.name}`, path.join(process.cwd(), "public", decodeURIComponent(f.url)));
     }
   }
   return out;
@@ -54,13 +53,18 @@ function exampleFiles(taken: Set<string>, only?: string): Map<string, string> {
 export function demoExamples(itemId: string): { path: string; title: string }[] {
   const own = walk(ROOT).map((f) => path.relative(ROOT, f).split(path.sep).join("/"));
   const taken = new Set(own.filter((f) => f.endsWith(".md")).map((f) => path.basename(f, ".md")));
-  return [...exampleFiles(taken, itemId).keys()].map((p) => ({ path: p, title: path.basename(p, ".md") }));
+  return [...exampleFiles(taken, itemId).keys()].filter((p) => p.endsWith(".md")).map((p) => ({ path: p, title: path.basename(p, ".md") }));
 }
 
 export function loadVault() {
   const own = walk(ROOT).map((f) => path.relative(ROOT, f).split(path.sep).join("/"));
   const extra = exampleFiles(new Set(own.filter((f) => f.endsWith(".md")).map((f) => path.basename(f, ".md"))));
   const abs = (rel: string) => extra.get(rel) ?? path.join(ROOT, rel);
+  const PUBLIC = path.join(process.cwd(), "public");
+  const urlOf = (rel: string) => {
+    const x = extra.get(rel);
+    return x ? "/" + path.relative(PUBLIC, x).split(path.sep).map(encodeURIComponent).join("/") : encode(rel);
+  };
   const files = [...own, ...extra.keys()].sort((a, b) => a.localeCompare(b, "zh"));
   const mdFiles = files.filter((f) => f.endsWith(".md"));
   const assets = files.filter((f) => IMAGE_EXT.test(f));
@@ -72,7 +76,7 @@ export function loadVault() {
   };
   const asset = (name: string) => {
     const hit = assets.find((a) => a === name || a.endsWith("/" + name));
-    return hit ? encode(hit) : null;
+    return hit ? urlOf(hit) : null;
   };
 
   const notes: Note[] = refs.map((r) => {
@@ -108,5 +112,5 @@ export function loadVault() {
   const tagCounts = new Map<string, number>();
   for (const n of notes) for (const t of n.tags) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
 
-  return { notes, root, assets: assets.map((a) => ({ path: a, url: encode(a) })), tags: [...tagCounts].sort((a, b) => a[0].localeCompare(b[0], "zh")) };
+  return { notes, root, assets: assets.map((a) => ({ path: a, url: urlOf(a) })), tags: [...tagCounts].sort((a, b) => a[0].localeCompare(b[0], "zh")) };
 }
