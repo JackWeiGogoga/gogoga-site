@@ -180,7 +180,7 @@ function rewriteLinks(md, lang) {
   });
 }
 
-function render(md) {
+function render(md, lang = "en") {
   const slugger = new GithubSlugger();
   const marked = new Marked({ gfm: true });
   marked.use({
@@ -196,7 +196,12 @@ function render(md) {
       },
     },
   });
-  return marked.parse(md);
+  // GitHub alerts: `> [!TIP]` on the first line of a quote becomes a labelled box, like on GitHub.
+  const ALERT = { note: ["说明", "Note"], tip: ["提示", "Tip"], important: ["重要", "Important"], warning: ["注意", "Warning"], caution: ["小心", "Caution"] };
+  return marked.parse(md).replace(/<blockquote>\s*<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(?:<br>)?\s*/gi, (_, t) => {
+    const k = t.toLowerCase();
+    return `<blockquote class="alert alert-${k}"><p class="alert-title">${ALERT[k][lang === "zh" ? 0 : 1]}</p><p>`;
+  });
 }
 
 function parseChangelog(md) {
@@ -344,7 +349,7 @@ for (const item of catalog.items) {
   for (const [lang, f] of [["zh", "README.zh-CN.md"], ["en", "README.md"]]) {
     let md = stripReadme(docs[f] || docs["README.md"]);
     md = await mirrorImages(md, item, dref);
-    readme[lang] = render(rewriteLinks(md, lang));
+    readme[lang] = render(rewriteLinks(md, lang), lang);
   }
 
   const base = `/downloads/${item.id}/${version}`;

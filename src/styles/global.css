@@ -289,6 +289,8 @@ a.card:hover { text-decoration: none; border-color: var(--border-strong); box-sh
 .prose li::marker { color: var(--accent); }
 .prose img { border-radius: var(--radius); border: 1px solid var(--border); margin: 1.2em 0; }
 .prose blockquote { border-left: 3px solid var(--accent); margin-left: 0; padding: 0.1em 0 0.1em 1em; color: var(--text-muted); }
+.prose blockquote.alert { color: inherit; }
+.prose .alert-title { font-weight: 600; color: var(--accent); margin-bottom: 0.2em; }
 .prose pre { background: var(--pre-bg); color: var(--pre-text); padding: 14px 16px; border-radius: var(--radius); overflow-x: auto; font-size: 13px; line-height: 1.6; }
 .prose pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
 .prose table { border-collapse: collapse; width: 100%; font-size: 14px; display: block; overflow-x: auto; }
